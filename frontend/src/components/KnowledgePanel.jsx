@@ -348,7 +348,9 @@ export default function KnowledgePanel({ token, user, isAdmin }) {
                   return (
                     <article key={`${hit.metadata?.source || idx}-${idx}`} className="result-card">
                       <div className="result-top">
-                        <strong>{hit.metadata?.source || `Chunk #${idx + 1}`}</strong>
+                        <strong title={hit.metadata?.source || `Chunk #${idx + 1}`}>
+                          {hit.metadata?.source || `Chunk #${idx + 1}`}
+                        </strong>
                         <div className="row-gap">
                           <span className="access-tag access-open">{pct}</span>
                           <span className="tier-pill">
@@ -404,7 +406,7 @@ export default function KnowledgePanel({ token, user, isAdmin }) {
             {docsData.documents.map((doc) => (
               <div key={doc.id} className="doc-card">
                 <div className="doc-card-top">
-                  <strong>{doc.source}</strong>
+                  <strong title={doc.source}>{doc.source}</strong>
                   <span className={`tier-pill tier-${doc.access_level}`}>
                     {doc.access_level}
                   </span>

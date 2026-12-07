@@ -609,6 +609,7 @@ pre {
   border: 1px solid var(--border);
   border-radius: 16px;
   padding: 22px;
+  min-width: 0;
 }
 
 .card-header {
@@ -1184,8 +1185,10 @@ textarea:focus {
 
 .row-gap {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  min-width: 0;
 }
 
 /* ---------- Badges & Alerts ---------- */
@@ -1425,6 +1428,8 @@ textarea:focus {
   border: 1px solid rgba(148, 163, 184, 0.16);
   border-radius: 12px;
   padding: 14px 16px;
+  min-width: 0;
+  overflow: hidden;
   transition: border-color 0.18s ease, transform 0.18s ease, background 0.18s ease;
 }
 
@@ -1439,11 +1444,24 @@ textarea:focus {
 .doc-card-top,
 .inbox-top {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
+  min-width: 0;
   margin-bottom: 8px;
+}
+
+.result-top strong,
+.doc-card-top strong,
+.inbox-top strong {
+  flex: 1 1 180px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  line-height: 1.35;
+  font-size: 0.92rem;
 }
 
 .result-text,
@@ -1454,12 +1472,21 @@ textarea:focus {
   font-size: 0.88rem;
   line-height: 1.5;
   overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.doc-preview {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .tier-pill,
 .task-status-badge {
   display: inline-flex;
   align-items: center;
+  flex-shrink: 0;
   gap: 5px;
   padding: 3px 9px;
   border-radius: 999px;
@@ -1496,7 +1523,7 @@ textarea:focus {
 
 .doc-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
   gap: 14px;
 }
 
@@ -1508,6 +1535,17 @@ textarea:focus {
   font-size: 0.78rem;
   color: #94a3b8;
   margin-bottom: 8px;
+  overflow-wrap: anywhere;
+}
+
+.alert {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.field input[type='file'] {
+  max-width: 100%;
+  min-width: 0;
 }
 
 /* ---------- Inbox & Cross-Agent Tasks (Day 2) ---------- */
