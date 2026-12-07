@@ -2,8 +2,10 @@ import {
   Bell,
   BookOpen,
   Bot,
+  CalendarDays,
   LayoutDashboard,
   LogOut,
+  MessageSquare,
   ShieldCheck,
   Sparkles,
   UserCircle2,
@@ -21,6 +23,8 @@ export default function Sidebar({
 }) {
   const navItems = [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+    { id: 'chat', label: 'Agent Chat', icon: MessageSquare },
+    { id: 'leaves', label: 'Leave & Time Off', icon: CalendarDays },
     { id: 'knowledge', label: 'Knowledge Base', icon: BookOpen },
     {
       id: 'inbox',
@@ -28,7 +32,7 @@ export default function Sidebar({
       icon: Bell,
       badge: unreadCount > 0 ? unreadCount : null,
     },
-    { id: 'profile', label: 'Profile & Time Off', icon: UserCircle2 },
+    { id: 'profile', label: 'Profile & Account', icon: UserCircle2 },
     ...(isAdmin
       ? [
           {

@@ -9,7 +9,7 @@ const DEFAULT_ALLOWANCE = {
   earned: 15,
 };
 
-export default function ProfilePanel({ token, user, onUserUpdated }) {
+export default function ProfilePanel({ token, user, onUserUpdated, onOpenLeaves }) {
   const [fullName, setFullName] = useState(user.full_name || '');
   const [email, setEmail] = useState(user.email || '');
   const [saving, setSaving] = useState(false);
@@ -118,6 +118,15 @@ export default function ProfilePanel({ token, user, onUserUpdated }) {
             </h3>
             <p className="muted">Tracked by HR and updated automatically upon leave approval</p>
           </div>
+          {onOpenLeaves ? (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={onOpenLeaves}
+            >
+              Manage Leave
+            </button>
+          ) : null}
         </div>
 
         <div className="leave-stack">

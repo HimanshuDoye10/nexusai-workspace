@@ -1,7 +1,7 @@
-import { Bot, Crown, Lock, Sparkles } from 'lucide-react';
+import { ArrowUpRight, Bot, Crown, Lock, Sparkles } from 'lucide-react';
 import { DEPARTMENT_DIRECTORY } from '../constants/org';
 
-export default function AgentsPreview({ user, isAdmin }) {
+export default function AgentsPreview({ user, isAdmin, onNavigate }) {
   return (
     <div className="stack-lg">
       <section className="card">
@@ -11,10 +11,35 @@ export default function AgentsPreview({ user, isAdmin }) {
               <Sparkles size={16} /> Enterprise Multi-Agent Directory
             </h3>
             <p className="muted">
-              Each department has a dedicated specialist agent backed by Qdrant RBAC retrieval and
-              MongoDB operational actions (rolling out in Days 2–6).
+              SupervisorAgent orchestrates HRAgent (all users) and ExecutiveAdminAgent (CEO/CTO)
+              live in Day 3; remaining department specialists roll out across Days 4–6.
             </p>
           </div>
+          {onNavigate ? (
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => onNavigate('chat')}
+            >
+              Open Agent Chat <ArrowUpRight size={14} />
+            </button>
+          ) : null}
+        </div>
+
+        <div className="exec-agent-banner" style={{ marginBottom: 14 }}>
+          <div className="exec-left">
+            <div className="kpi-icon kpi-blue">
+              <Bot size={18} />
+            </div>
+            <div>
+              <strong>SupervisorAgent → HRAgent (Live · Day 3)</strong>
+              <p className="muted">
+                Handles leave requests, leave balances, HR policy search, employee profile checks,
+                grievances, and new-hire IT handoffs strictly under your RBAC scope.
+              </p>
+            </div>
+          </div>
+          <span className="badge badge-active">Live in Chat</span>
         </div>
 
         {isAdmin ? (
@@ -24,10 +49,10 @@ export default function AgentsPreview({ user, isAdmin }) {
                 <Crown size={18} />
               </div>
               <div>
-                <strong>ExecutiveAdminAgent</strong>
+                <strong>ExecutiveAdminAgent (Live · Day 3)</strong>
                 <p className="muted">
-                  Full cross-department analytics, company announcements, audit logs, and user
-                  governance enabled for {user.role.toUpperCase()}.
+                  Full cross-department analytics, company announcements, onboarding approvals, and
+                  audit logs enabled for {user.role.toUpperCase()}.
                 </p>
               </div>
             </div>
@@ -39,6 +64,7 @@ export default function AgentsPreview({ user, isAdmin }) {
           {DEPARTMENT_DIRECTORY.map((dept) => {
             const isOwnDept = user.department === dept.id;
             const unlocked = isAdmin || (user.role === 'manager' && isOwnDept);
+            const isLive = dept.id === 'hr';
             return (
               <div key={dept.id} className="dept-card">
                 <div className="dept-card-top">
@@ -47,7 +73,9 @@ export default function AgentsPreview({ user, isAdmin }) {
                     <strong>{dept.agent}</strong>
                   </span>
                   <span className={`access-tag ${unlocked ? 'access-open' : 'access-limited'}`}>
-                    {unlocked ? (
+                    {isLive ? (
+                      'Live · Day 3'
+                    ) : unlocked ? (
                       'Department Scope'
                     ) : (
                       <>

@@ -6,9 +6,11 @@ import AdminPanel from './components/AdminPanel';
 import AgentsPreview from './components/AgentsPreview';
 import ApiTraceDrawer from './components/ApiTraceDrawer';
 import AuthGate from './components/AuthGate';
+import ChatPanel from './components/ChatPanel';
 import DashboardOverview from './components/DashboardOverview';
 import InboxPanel from './components/InboxPanel';
 import KnowledgePanel from './components/KnowledgePanel';
+import LeavePanel from './components/LeavePanel';
 import ProfilePanel from './components/ProfilePanel';
 import Sidebar from './components/Sidebar';
 import TopBar from './components/TopBar';
@@ -103,6 +105,24 @@ export default function App() {
   }, [token]);
 
   const isAdmin = Boolean(user && ADMIN_ROLES.has(user.role));
+
+  const refreshWorkspaceState = useCallback(async () => {
+    if (!token) return;
+    try {
+      const [profile, notifRes] = await Promise.all([
+        authApi.getMe(token),
+        workspaceApi.getNotifications(token, { unreadOnly: true, limit: 1 }),
+      ]);
+      setUser(profile);
+      setUnreadCount(notifRes.unread_count ?? 0);
+      if (ADMIN_ROLES.has(profile.role)) {
+        const pendingRes = await authApi.getPendingUsers(token);
+        setPendingCount((pendingRes.users || []).length);
+      }
+    } catch {
+      // Non-blocking background sync after agent or leave actions
+    }
+  }, [token]);
 
   useEffect(() => {
     if (!token || !user) {
@@ -210,6 +230,22 @@ export default function App() {
               onNavigate={setActiveView}
             />
           )}
+          {activeView === 'chat' && (
+            <ChatPanel
+              token={token}
+              user={user}
+              isAdmin={isAdmin}
+              onAgentSideEffect={refreshWorkspaceState}
+            />
+          )}
+          {activeView === 'leaves' && (
+            <LeavePanel
+              token={token}
+              user={user}
+              isAdmin={isAdmin}
+              onLeaveMutated={refreshWorkspaceState}
+            />
+          )}
           {activeView === 'knowledge' && (
             <KnowledgePanel token={token} user={user} isAdmin={isAdmin} />
           )}
@@ -222,13 +258,14 @@ export default function App() {
               token={token}
               user={user}
               onUserUpdated={setUser}
+              onOpenLeaves={() => setActiveView('leaves')}
             />
           )}
           {activeView === 'approvals' && isAdmin && (
             <AdminPanel token={token} onPendingCountChange={setPendingCount} />
           )}
           {activeView === 'agents' && (
-            <AgentsPreview user={user} isAdmin={isAdmin} />
+            <AgentsPreview user={user} isAdmin={isAdmin} onNavigate={setActiveView} />
           )}
         </main>
       </div>

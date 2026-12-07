@@ -6,6 +6,14 @@ const VIEW_TITLES = {
     title: 'Workspace Overview',
     subtitle: 'Your access permissions, leave balance, and department directory',
   },
+  chat: {
+    title: 'Multi-Agent Assistant',
+    subtitle: 'Chat with SupervisorAgent, HRAgent, and ExecutiveAdminAgent scoped to your role',
+  },
+  leaves: {
+    title: 'Leave & Time Off Workflow',
+    subtitle: 'Submit leave requests, track available days, and process manager/HR approvals',
+  },
   knowledge: {
     title: 'Company Knowledge Base',
     subtitle: 'Ingest 3-tier documents into MongoDB & Qdrant and test RBAC semantic search',
@@ -15,7 +23,7 @@ const VIEW_TITLES = {
     subtitle: 'Track department alerts and inter-agent task handoffs',
   },
   profile: {
-    title: 'Profile & Time Off',
+    title: 'Profile & Account',
     subtitle: 'Manage personal details and monitor annual leave allowances',
   },
   approvals: {
@@ -24,7 +32,7 @@ const VIEW_TITLES = {
   },
   agents: {
     title: 'Department AI Agents',
-    subtitle: 'Specialized enterprise agents and upcoming autonomous workflows',
+    subtitle: 'Active Day 3 agents and upcoming enterprise department workflows',
   },
 };
 

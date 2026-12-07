@@ -20,3 +20,5 @@ Open http://localhost:5173 while FastAPI is running on http://localhost:8000.
 - `GET /auth/pending-users`, `POST /auth/verify-user/{user_id}`, `POST /auth/users`
 - `POST /ingest/text`, `POST /ingest/file`, `GET /documents`, `POST /retrieve`
 - `GET /notifications`, `PATCH /notifications/{id}/read`, `GET /tasks`, `PATCH /tasks/{id}`
+- `POST /query` (Multi-agent chat workflow: `SupervisorAgent`, `HRAgent`, `ExecutiveAdminAgent`)
+- `GET /hr/leaves`, `POST /hr/leaves`, `PATCH /hr/leaves/{request_code}/decision`

@@ -72,9 +72,23 @@ export default function DashboardOverview({
           <button
             type="button"
             className="btn btn-primary"
+            onClick={() => onNavigate('chat')}
+          >
+            Chat with Agents <ArrowUpRight size={15} />
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => onNavigate('leaves')}
+          >
+            Leave &amp; Time Off
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost"
             onClick={() => onNavigate('knowledge')}
           >
-            Open Knowledge Base <ArrowUpRight size={15} />
+            Knowledge Base
           </button>
           <button
             type="button"
@@ -180,7 +194,9 @@ export default function DashboardOverview({
                   <span className="agent-pill">
                     <Bot size={12} /> {dept.agent}
                   </span>
-                  <span className="phase-note">RAG &amp; Actions: Day 2–6</span>
+                  <span className="phase-note">
+                    {dept.id === 'hr' ? 'Live · Day 3' : 'Rollout: Days 4–6'}
+                  </span>
                 </div>
               </div>
             );
