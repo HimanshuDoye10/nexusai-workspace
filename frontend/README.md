@@ -1,0 +1,22 @@
+# Enterprise Multi-Agent RAG — Frontend (React + Vite)
+
+Standalone React client located inside `frontend/` so it can easily be moved to its own repository later.
+
+## Setup & Run
+
+```powershell
+cd frontend
+Copy-Item .env.example .env   # Uses VITE_API_BASE_URL=http://localhost:8000
+npm install
+npm run dev
+```
+
+Open http://localhost:5173 while FastAPI is running on http://localhost:8000.
+
+## Integrated Backend Endpoints
+- `GET /health`
+- `POST /auth/bootstrap-admin`
+- `POST /auth/request-access`
+- `POST /auth/login`
+- `GET /auth/me` & `PATCH /auth/profile`
+- `GET /auth/pending-users`, `POST /auth/verify-user/{user_id}`, `POST /auth/users`
