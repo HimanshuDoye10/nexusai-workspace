@@ -19,7 +19,7 @@ from app.core.constants import (
 def test_settings_defaults_without_env_file() -> None:
     settings = Settings(_env_file=None)
     assert settings.app_name == "LlamaIndex Multi-Agent RAG API"
-    assert settings.gemini_model == "gemini-3.7-flash"
+    assert settings.gemini_model == "gemini-3.5-flash-lite"
     assert settings.gemini_embedding_model == "gemini-embedding-001"
     assert settings.embedding_dimensions == 3072
     assert settings.mongo_db_name == "rag_multi_agent"

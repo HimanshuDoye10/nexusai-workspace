@@ -28,7 +28,7 @@ class Settings(BaseSettings):
 
     # Google Gemini
     google_api_key: str = ""
-    gemini_model: str = "gemini-3.7-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
     gemini_embedding_model: str = "gemini-embedding-001"
     gemini_temperature: float = 0.2
 
@@ -38,6 +38,8 @@ class Settings(BaseSettings):
     mongo_documents_collection: str = "documents"
     mongo_query_logs_collection: str = "query_logs"
     mongo_users_collection: str = "users"
+    mongo_notifications_collection: str = "notifications"
+    mongo_tasks_collection: str = "agent_tasks"
 
     # Qdrant (Dedicated Vector Database for LlamaIndex)
     qdrant_path: str = "./data/qdrant"

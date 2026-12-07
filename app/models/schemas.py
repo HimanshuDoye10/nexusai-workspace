@@ -1,10 +1,17 @@
-"""Pydantic request and response schemas for health, onboarding, auth, and profiles."""
+"""Pydantic request and response schemas for health, onboarding, auth, ingestion, and bus APIs."""
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from app.core.constants import AccountStatusType, RoleType, normalize_department
+from app.core.constants import (
+    AccessLevelType,
+    AccountStatusType,
+    RoleType,
+    normalize_department,
+)
+from app.core.security import AuthenticatedUser
+from app.services.task_service import TaskStatusType
 
 
 def _validate_non_blank(value: str, field_name: str, min_len: int) -> str:
@@ -197,3 +204,167 @@ class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     user: UserResponse
+
+
+class TextIngestRequest(BaseModel):
+    """Payload for ingesting raw text into MongoDB and Qdrant with RBAC tags."""
+
+    text: str = Field(..., min_length=1, description="Text content to store and index.")
+    source: str = Field(
+        default="api_text",
+        description="Logical source identifier stored in MongoDB and Qdrant metadata.",
+    )
+    department: str = Field(
+        default="general",
+        description="Owning department (e.g., sales, marketing, hr, technology, general).",
+    )
+    access_level: AccessLevelType = Field(
+        default="department",
+        description="Visibility level: public, department, private, or executive.",
+    )
+    owner_id: str | None = Field(
+        default=None,
+        description="Optional owner username (defaults to authenticated user; Admin may assign).",
+    )
+    metadata: dict[str, Any] = Field(
+        default_factory=dict,
+        description="Optional metadata attached to the document.",
+    )
+
+    @field_validator("text")
+    @classmethod
+    def check_text(cls, value: str) -> str:
+        return _validate_non_blank(value, "text", 1)
+
+    @field_validator("department")
+    @classmethod
+    def check_department(cls, value: str) -> str:
+        return normalize_department(value)
+
+
+class IngestResponse(BaseModel):
+    """Response returned after storing raw data in MongoDB and vectors in Qdrant."""
+
+    status: str
+    document_id: str
+    documents_indexed: int
+    chunks_created: int
+    source: str
+    department: str
+    access_level: AccessLevelType
+    owner_id: str
+
+
+class DocumentItem(BaseModel):
+    """Summary of an ingested document visible to the user."""
+
+    id: str
+    source: str
+    department: str
+    owner_id: str
+    access_level: AccessLevelType
+    chunks_created: int
+    preview: str
+    created_at: str
+
+
+class DocumentStatsResponse(BaseModel):
+    """Summary of operational documents in MongoDB and vectors in Qdrant."""
+
+    database: str
+    documents_collection: str
+    accessible_documents: int
+    sources: list[str] = Field(default_factory=list)
+    documents: list[DocumentItem] = Field(default_factory=list)
+    qdrant_collection: str
+    total_vectors_in_collection: int
+
+
+class RetrieveRequest(BaseModel):
+    """Payload for semantic vector search against Qdrant."""
+
+    query: str = Field(..., min_length=1, description="Search query.")
+    top_k: int | None = Field(
+        default=None,
+        ge=1,
+        le=20,
+        description="Optional override for number of retrieved chunks.",
+    )
+
+    @field_validator("query")
+    @classmethod
+    def check_query(cls, value: str) -> str:
+        return _validate_non_blank(value, "query", 1)
+
+
+class SourceSnippet(BaseModel):
+    """Retrieved vector document snippet matching user permissions."""
+
+    text: str
+    score: float | None = None
+    metadata: dict[str, Any] = Field(default_factory=dict)
+
+
+class RetrieveResponse(BaseModel):
+    """Raw semantic retrieval results from Qdrant filtered by user permissions."""
+
+    query: str
+    user: AuthenticatedUser
+    results: list[SourceSnippet] = Field(default_factory=list)
+
+
+class NotificationItem(BaseModel):
+    """Stored notification entry visible in user/department inbox."""
+
+    id: str
+    recipient_user_id: str | None = None
+    recipient_department: str | None = None
+    sender_agent: str
+    title: str
+    message: str
+    ref_collection: str | None = None
+    ref_id: str | None = None
+    is_read: bool
+    read_by: str | None = None
+    read_at: str | None = None
+    created_at: str
+
+
+class NotificationListResponse(BaseModel):
+    """Inbox listing with total and unread count."""
+
+    total: int
+    unread_count: int
+    notifications: list[NotificationItem] = Field(default_factory=list)
+
+
+class AgentTaskItem(BaseModel):
+    """Cross-agent task entry from MongoDB."""
+
+    id: str
+    task_code: str
+    from_agent: str
+    to_agent: str
+    requested_by_user: str
+    department: str
+    title: str
+    payload: dict[str, Any] = Field(default_factory=dict)
+    status: TaskStatusType
+    result: str | None = None
+    updated_by: str | None = None
+    created_at: str
+    updated_at: str
+
+
+class AgentTaskListResponse(BaseModel):
+    """Cross-agent tasks visible to the authenticated user."""
+
+    total: int
+    tasks: list[AgentTaskItem] = Field(default_factory=list)
+
+
+class UpdateTaskStatusRequest(BaseModel):
+    """Payload to update an agent task's status and optional result."""
+
+    status: TaskStatusType
+    result: str | None = Field(default=None, max_length=2000)
