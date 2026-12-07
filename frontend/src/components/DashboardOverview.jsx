@@ -72,9 +72,16 @@ export default function DashboardOverview({
           <button
             type="button"
             className="btn btn-primary"
-            onClick={() => onNavigate('profile')}
+            onClick={() => onNavigate('knowledge')}
           >
-            Manage Profile <ArrowUpRight size={15} />
+            Open Knowledge Base <ArrowUpRight size={15} />
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => onNavigate('inbox')}
+          >
+            Inbox &amp; Tasks
           </button>
           {isAdmin ? (
             <button

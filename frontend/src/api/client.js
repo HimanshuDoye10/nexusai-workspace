@@ -28,6 +28,7 @@ export async function apiRequest(path, options = {}) {
     token = null,
     json = undefined,
     form = undefined,
+    multipart = undefined,
   } = options;
 
   const headers = {};
@@ -37,7 +38,9 @@ export async function apiRequest(path, options = {}) {
     headers.Authorization = `Bearer ${token}`;
   }
 
-  if (json !== undefined) {
+  if (multipart !== undefined) {
+    body = multipart;
+  } else if (json !== undefined) {
     headers['Content-Type'] = 'application/json';
     body = JSON.stringify(json);
   } else if (form !== undefined) {

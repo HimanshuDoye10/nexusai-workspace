@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { authApi } from './api/authApi';
 import { setApiTraceListener } from './api/client';
+import { workspaceApi } from './api/workspaceApi';
 import AdminPanel from './components/AdminPanel';
 import AgentsPreview from './components/AgentsPreview';
 import ApiTraceDrawer from './components/ApiTraceDrawer';
 import AuthGate from './components/AuthGate';
 import DashboardOverview from './components/DashboardOverview';
+import InboxPanel from './components/InboxPanel';
+import KnowledgePanel from './components/KnowledgePanel';
 import ProfilePanel from './components/ProfilePanel';
 import Sidebar from './components/Sidebar';
 import TopBar from './components/TopBar';
@@ -24,6 +27,7 @@ export default function App() {
 
   const [activeView, setActiveView] = useState('overview');
   const [pendingCount, setPendingCount] = useState(0);
+  const [unreadCount, setUnreadCount] = useState(0);
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [traces, setTraces] = useState([]);
 
@@ -101,6 +105,24 @@ export default function App() {
   const isAdmin = Boolean(user && ADMIN_ROLES.has(user.role));
 
   useEffect(() => {
+    if (!token || !user) {
+      return;
+    }
+    let cancelled = false;
+    workspaceApi
+      .getNotifications(token, { unreadOnly: true, limit: 1 })
+      .then((res) => {
+        if (!cancelled) {
+          setUnreadCount(res.unread_count ?? 0);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [token, user]);
+
+  useEffect(() => {
     if (!token || !isAdmin) {
       return;
     }
@@ -131,6 +153,7 @@ export default function App() {
     setToken('');
     setUser(null);
     setPendingCount(0);
+    setUnreadCount(0);
     setSessionLoading(false);
     setActiveView('overview');
   }
@@ -163,6 +186,7 @@ export default function App() {
         activeView={activeView}
         onNavigate={setActiveView}
         pendingCount={pendingCount}
+        unreadCount={unreadCount}
         onLogout={handleLogout}
       />
 
@@ -185,6 +209,12 @@ export default function App() {
               pendingCount={pendingCount}
               onNavigate={setActiveView}
             />
+          )}
+          {activeView === 'knowledge' && (
+            <KnowledgePanel token={token} user={user} isAdmin={isAdmin} />
+          )}
+          {activeView === 'inbox' && (
+            <InboxPanel token={token} onUnreadCountChange={setUnreadCount} />
           )}
           {activeView === 'profile' && (
             <ProfilePanel

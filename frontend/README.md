@@ -15,8 +15,8 @@ Open http://localhost:5173 while FastAPI is running on http://localhost:8000.
 
 ## Integrated Backend Endpoints
 - `GET /health`
-- `POST /auth/bootstrap-admin`
-- `POST /auth/request-access`
-- `POST /auth/login`
-- `GET /auth/me` & `PATCH /auth/profile`
+- `POST /auth/bootstrap-admin`, `POST /auth/request-access`, `POST /auth/login`
+- `GET /auth/me`, `PATCH /auth/profile`
 - `GET /auth/pending-users`, `POST /auth/verify-user/{user_id}`, `POST /auth/users`
+- `POST /ingest/text`, `POST /ingest/file`, `GET /documents`, `POST /retrieve`
+- `GET /notifications`, `PATCH /notifications/{id}/read`, `GET /tasks`, `PATCH /tasks/{id}`

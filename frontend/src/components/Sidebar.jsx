@@ -1,4 +1,6 @@
 import {
+  Bell,
+  BookOpen,
   Bot,
   LayoutDashboard,
   LogOut,
@@ -14,10 +16,18 @@ export default function Sidebar({
   activeView,
   onNavigate,
   pendingCount,
+  unreadCount,
   onLogout,
 }) {
   const navItems = [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+    { id: 'knowledge', label: 'Knowledge Base', icon: BookOpen },
+    {
+      id: 'inbox',
+      label: 'Inbox & Tasks',
+      icon: Bell,
+      badge: unreadCount > 0 ? unreadCount : null,
+    },
     { id: 'profile', label: 'Profile & Time Off', icon: UserCircle2 },
     ...(isAdmin
       ? [

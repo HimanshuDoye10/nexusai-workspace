@@ -6,6 +6,14 @@ const VIEW_TITLES = {
     title: 'Workspace Overview',
     subtitle: 'Your access permissions, leave balance, and department directory',
   },
+  knowledge: {
+    title: 'Company Knowledge Base',
+    subtitle: 'Ingest 3-tier documents into MongoDB & Qdrant and test RBAC semantic search',
+  },
+  inbox: {
+    title: 'Notifications & Agent Tasks',
+    subtitle: 'Track department alerts and inter-agent task handoffs',
+  },
   profile: {
     title: 'Profile & Time Off',
     subtitle: 'Manage personal details and monitor annual leave allowances',
