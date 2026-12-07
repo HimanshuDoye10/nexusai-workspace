@@ -1,0 +1,15 @@
+{
+  "venvPath": ".",
+  "venv": ".venv",
+  "pythonVersion": "3.11",
+  "include": [
+    "app",
+    "tests"
+  ],
+  "extraPaths": [
+    ".",
+    ".venv/Lib/site-packages"
+  ],
+  "reportMissingImports": "error",
+  "reportMissingTypeStubs": "none"
+}
