@@ -1,0 +1,171 @@
+================================================================================
+NEXUSAI TECHNOLOGY DEPARTMENT — PRODUCTION INCIDENT POSTMORTEMS ARCHIVE (2026)
+Classification: DEPARTMENT ONLY (technology) | Owner: tech_mgr | Format: .txt
+Notice: Restricted to Technology leadership, Engineering Managers, and Executives.
+================================================================================
+
+--------------------------------------------------------------------------------
+INCIDENT ID: INC-2026-014
+TITLE: Qdrant Vector Search Tail Latency Spike During Multi-Tenant Re-Indexing
+SEVERITY: P1 High
+DATE: 2026-02-11
+DURATION: 47 minutes (14:12 UTC to 14:59 UTC)
+COMMANDER: tech_mgr
+AFFECTED SERVICES: rag-retrieval-api, qdrant-cluster-prod, embedding-worker
+--------------------------------------------------------------------------------
+EXECUTIVE SUMMARY:
+Between 14:12 UTC and 14:59 UTC on February 11, 2026, p99 vector retrieval latency
+on POST /retrieve surged from 140 ms to 4,820 ms, triggering 504 Gateway Timeout
+errors for 6.4% of authenticated retrieval calls. No unauthorized cross-department
+chunks were ever exposed—RBAC filters held cleanly—but 184 user queries timed out.
+
+TIMELINE (UTC):
+- 14:05: Batch ingestion script uploaded 420 multi-page marketing PDFs concurrently
+  without respecting per-worker concurrency limits.
+- 14:12: Qdrant HNSW background segment optimizer entered continuous merge cycles,
+  saturating NVMe IOPS at 98.5% utilization on node qdrant-02.
+- 14:16: Alert fired (`QdrantP99LatencyOver2000ms`); tech_mgr declared P1 bridge.
+- 14:24: Observed missing payload index on `owner_id` after temporary staging
+  recreation, forcing payload scan fallback on private-tier employee queries.
+- 14:31: Throttled ingestion worker pool from 24 concurrent threads down to 4 and
+  paused non-urgent background chunking.
+- 14:39: Executed `ensure_payload_indexes()` verifying KEYWORD indexes on
+  `department`, `owner_id`, `access_level`, and `source`.
+- 14:48: p99 retrieval latency dropped back below 185 ms; error rate hit 0.00%.
+- 14:59: Incident resolved after 10 minutes of clean telemetry stability.
+
+ROOT CAUSE:
+1. Unthrottled bulk indexing saturated Qdrant disk IOPS during peak EU/US overlap.
+2. Staging collection restore omitted payload keyword index creation step.
+
+ACTION ITEMS:
+- [DONE] Added automatic `ensure_payload_indexes()` call after every `_index_documents()`
+  run inside `app/services/vector_store.py`.
+- [DONE] Enforced hard rate limit of 4 concurrent embedding batches in bulk CLI tools.
+- [DONE] Added synthetic Canary monitor verifying p95 retrieval < 250 ms every 60s.
+
+
+--------------------------------------------------------------------------------
+INCIDENT ID: INC-2026-029
+TITLE: MongoDB Connection Pool Exhaustion Under Burst Leave Notification Polling
+SEVERITY: P0 Critical
+DATE: 2026-03-19
+DURATION: 31 minutes (09:04 UTC to 09:35 UTC)
+COMMANDER: tech_mgr
+AFFECTED SERVICES: fastapi-gateway, notification-service, mongo-primary
+--------------------------------------------------------------------------------
+EXECUTIVE SUMMARY:
+A frontend polling bug after a sidebar deployment caused each open browser tab to
+call GET /notifications every 1,000 ms instead of every 30,000 ms. With 1,900 active
+sessions open during morning login, connection concurrency spiked to 412 active
+sockets against a MongoDB `maxPoolSize=100` limit, causing `ServerSelectionTimeoutError`
+across `/auth/login`, `/documents`, and `/tasks`.
+
+ROOT CAUSE:
+1. Missing `useEffect` cleanup interval in sidebar badge polling prototype created
+   duplicate overlapping timers whenever a user switched tabs.
+2. Synchronous MongoClient timeout defaulted to 30,000 ms (`serverSelectionTimeoutMS`)
+   instead of failing fast at 5,000 ms, queuing uvicorn worker threads behind stale sockets.
+
+MITIGATION & FIX:
+- Rolled back offending frontend bundle within 11 minutes via canary dashboard.
+- Raised production `maxPoolSize` to 250 per worker and added composite index on
+  `notifications(recipient_user_id, is_read, created_at)` reducing query scan cost
+  from 42 ms to 1.8 ms under full 2,500 req/sec load test.
+- Added automated browser memory/interval leak smoke check to CI release pipeline.
+
+
+--------------------------------------------------------------------------------
+INCIDENT ID: INC-2026-041
+TITLE: Gemini Embedding API 429 Burst Errors During Quarterly Legal Archive Sync
+SEVERITY: P2 Normal (Escalated to P1 for Legal SLA)
+DATE: 2026-04-27
+DURATION: 1 hour 18 minutes (16:00 UTC to 17:18 UTC)
+COMMANDER: tech_mgr
+AFFECTED SERVICES: ingest-file-endpoint, gemini-embedding-001-client
+--------------------------------------------------------------------------------
+EXECUTIVE SUMMARY:
+Legal department attempted to ingest 95 contract PDFs (~14,200 chunks) in a single
+automated push at 16:00 UTC. After 3 minutes, Gemini embedding endpoint (`gemini-embedding-001`,
+3072 dimensions) returned sustained HTTP 429 RESOURCE_EXHAUSTED responses because
+project TPM (tokens per minute) quota hit 100%.
+
+KEY OBSERVATION FOR RETRIEVAL ROBUSTNESS:
+18 partially ingested documents had Qdrant vectors persisted before MongoDB
+`save_document()` returned 503, or failed mid-document without idempotent retry markers.
+During postmortem remediation, engineering established the ingestion ordering contract:
+always verify non-empty parsed chunks before indexing, attach deterministic source+dept
+metadata, and treat MongoDB `documents` metadata lookup as the idempotency ledger
+for bulk CLI batch retries with exponential backoff (base 2.0s, max 60.0s, jitter).
+
+BENCHMARK COMPARISON CAPTURED DURING RECOVERY:
+Switching fallback summarization prompts from `gemini-3.7-flash` (observed mean
+631.9s under heavy reasoning overhead in earlier benchmarks) to `gemini-3.5-flash-lite`
+(observed mean 1.3s to 2.03s per call) eliminated agent worker queue timeouts cleanly.
+
+
+--------------------------------------------------------------------------------
+INCIDENT ID: INC-2026-053
+TITLE: JWT Clock Skew Rejection Across EU Edge Node During NTP Drift
+SEVERITY: P1 High
+DATE: 2026-06-08
+DURATION: 22 minutes (07:40 UTC to 08:02 UTC)
+COMMANDER: tech_mgr
+AFFECTED SERVICES: auth-jwt-verifier, eu-west-gateway
+--------------------------------------------------------------------------------
+EXECUTIVE SUMMARY:
+A hypervisor NTP daemon stall on edge node `api-eu-03` drifted system clock back by
+74 seconds relative to the central authentication issuer (`auth-core-01`). Freshly
+minted HS256 JWT tokens (`iat` claim slightly in the future from `api-eu-03`'s view)
+failed `ImmatureSignatureError` checks with HTTP 401 Unauthorized across 11% of EU logins.
+
+RESOLUTION:
+- Restarted chrony NTP sync on hypervisor host and drained traffic from `api-eu-03`.
+- Configured PyJWT `leeway=15` seconds validation tolerance across regional gateways
+  and added Prometheus alert `NodeClockDriftSeconds > 5` with P1 escalation.
+
+
+--------------------------------------------------------------------------------
+INCIDENT ID: INC-2026-067
+TITLE: CORS Preflight Misconfiguration Blocking Multipart File Upload in Portal
+SEVERITY: P2 Normal
+DATE: 2026-08-14
+DURATION: 19 minutes (11:10 UTC to 11:29 UTC)
+COMMANDER: tech_mgr
+AFFECTED SERVICES: fastapi-cors-middleware, frontend-knowledge-panel
+--------------------------------------------------------------------------------
+EXECUTIVE SUMMARY:
+A production reverse-proxy update stripped custom `Authorization` headers on multipart
+OPTIONS preflight responses when uploading `.pdf` and `.csv` documents larger than 4 MB
+from the React Knowledge Base panel (`/ingest/file`).
+
+ROOT CAUSE & FIX:
+1. Nginx upstream `client_max_body_size` defaulted to 1 MB instead of 25 MB, returning
+   raw HTML 413 without CORS headers, which browser surfaced as opaque "Network Error".
+2. Increased `client_max_body_size 25M` and documented FastAPI JSON 413 error wrapper
+   so oversized uploads always return clean JSON error detail with CORS headers intact.
+
+
+--------------------------------------------------------------------------------
+INCIDENT ID: INC-2026-079
+TITLE: Cross-Agent Task Code Counter Collision Under Concurrent HRAgent Handoffs
+SEVERITY: P1 High
+DATE: 2026-09-23
+DURATION: 26 minutes (15:05 UTC to 15:31 UTC)
+COMMANDER: tech_mgr
+AFFECTED SERVICES: task-service, mongodb-agent-tasks
+--------------------------------------------------------------------------------
+EXECUTIVE SUMMARY:
+During peak Monday onboarding (48 concurrent new-hire provisioning runs), a legacy
+read-then-increment pattern for generating `TASK-XXXX` codes attempted duplicate key
+inserts on the unique `task_code` index in `agent_tasks`, failing 7 IT provisioning
+handoffs between `HRAgent` and `TechAgent`.
+
+ROOT CAUSE & FIX:
+Replaced count-based ID prediction with atomic MongoDB `find_one_and_update` sequence
+allocation (`ReturnDocument.AFTER`) plus retry guard on `DuplicateKeyError`, ensuring
+monotonic zero-collision `TASK-XXXX` allocation under 100+ concurrent worker requests.
+
+================================================================================
+END OF TECHNOLOGY INCIDENT POSTMORTEMS ARCHIVE
+================================================================================

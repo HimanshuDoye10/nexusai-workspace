@@ -1,0 +1,62 @@
+{
+  "document_id": "PRIV-BOB-006",
+  "title": "Bob Personal Qdrant Latency & HNSW Parameter Scratchpad",
+  "access_level": "private",
+  "department": "technology",
+  "owner_id": "bob",
+  "created_date": "2026-11-18",
+  "scope_note": "Personal engineering notes owned by bob (technology employee). Must NOT be visible to alice, sales_mgr, or even tech_mgr unless admin.",
+  "local_test_environment": {
+    "qdrant_mode": "server",
+    "qdrant_url": "http://localhost:6333",
+    "collection_name": "rag_chunks",
+    "embedding_model": "gemini-embedding-001",
+    "embedding_dimensions": 3072,
+    "chunk_size": 1024,
+    "chunk_overlap": 128
+  },
+  "benchmark_runs": [
+    {
+      "run_id": "BENCH-101",
+      "description": "Baseline unindexed payload filter test (local disk mode, 500 vectors)",
+      "top_k": 5,
+      "filter_profile": "employee_owner_or_public",
+      "restricted_ratio_pct": 82,
+      "p50_latency_ms": 19.4,
+      "p95_latency_ms": 38.7,
+      "recall_at_5": 0.92,
+      "observation": "Local disk mode warns that payload indexes have no effect; fine under 2k vectors but degrades beyond 25k chunks."
+    },
+    {
+      "run_id": "BENCH-102",
+      "description": "Qdrant Server with KEYWORD payload indexes (department, owner_id, access_level, source)",
+      "top_k": 5,
+      "filter_profile": "employee_owner_or_public",
+      "restricted_ratio_pct": 88,
+      "p50_latency_ms": 11.2,
+      "p95_latency_ms": 21.8,
+      "recall_at_5": 0.98,
+      "observation": "Pre-filtered HNSW graph traversal kept employee queries accurate even when 88% of chunks belonged to restricted executive/department scopes."
+    },
+    {
+      "run_id": "BENCH-103",
+      "description": "High-top-k stress run comparing top_k=12 on multi-chunk postmortem archives",
+      "top_k": 12,
+      "filter_profile": "manager_technology",
+      "restricted_ratio_pct": 65,
+      "p50_latency_ms": 16.5,
+      "p95_latency_ms": 29.3,
+      "recall_at_5": 1.0,
+      "observation": "Chunk overlap of 128 tokens prevented answer splitting on INC-2026-041 threshold figures."
+    }
+  ],
+  "personal_hypotheses": [
+    "Keep chunk_size=1024 and chunk_overlap=128 as default; larger 2048 chunks diluted top-3 score separation on short HR/Legal FAQ snippets.",
+    "Always pass unique benchmark queries when validating RBAC zero-leakage: overlap terms like 'Qdrant' and 'JWT' exist in both private notes and department runbooks.",
+    "Reminder for myself: do not commit raw internal IP addresses into public benchmark notes—keep this JSON marked access_level='private' under owner_id='bob'."
+  ],
+  "next_experiments": [
+    "Compare cosine score thresholds (0.55 vs 0.65) when 1,000+ multi-department vectors are present.",
+    "Verify CSV row chunking preserves column header context across chunks."
+  ]
+}
