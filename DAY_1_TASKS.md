@@ -12,10 +12,10 @@
 ---
 
 ## Task 1.2 — Centralize Settings & Department/Role/Status Constants
-**Target Files:** `app/core/config.py`, `app/core/constants.py`
+**Target Files:** [app/core/config.py](file:///l:/RAG/app/core/config.py), [app/core/constants.py](file:///l:/RAG/app/core/constants.py)
 
-- [ ] **1.2.1** Create `app/core/config.py` (`Settings` loading `.env` for Gemini, JWT, MongoDB, and Qdrant).
-- [ ] **1.2.2** Create `app/core/constants.py` with:
+- [x] **1.2.1** Create `app/core/config.py` (`Settings` loading `.env` for Gemini, JWT, MongoDB, and Qdrant).
+- [x] **1.2.2** Create `app/core/constants.py` with:
   - Canonical **10 mandatory departments** + `executive` + `general`
   - Roles: `ceo`, `cto`, `manager`, `employee` (`ADMIN_ROLES = {"ceo", "cto"}`)
   - Onboarding statuses: `pending_verification`, `active`, `rejected`
@@ -24,41 +24,41 @@
 ---
 
 ## Task 1.3 — Security Utilities, JWT & Active-Status Guard
-**Target Files:** `app/core/security.py`, `app/api/deps.py`
+**Target Files:** [app/core/security.py](file:///l:/RAG/app/core/security.py), [app/api/deps.py](file:///l:/RAG/app/api/deps.py)
 
-- [ ] **1.3.1** Add `bcrypt` password hashing/verification and `PyJWT` token creation/decoding (`sub`, `uid`, `role`, `department`, `status`, `manager_id`).
-- [ ] **1.3.2** Define `AuthenticatedUser` and RBAC filter builders (`build_qdrant_access_filter`, `build_mongo_access_filter`, `validate_ingest_permission`).
-- [ ] **1.3.3** Create `app/api/deps.py` with `get_current_user` (rejects `status != "active"` with `403`) and `require_admin` (`role in {"ceo", "cto"}`).
+- [x] **1.3.1** Add `bcrypt` password hashing/verification and `PyJWT` token creation/decoding (`sub`, `uid`, `role`, `department`, `status`, `manager_id`).
+- [x] **1.3.2** Define `AuthenticatedUser` and RBAC filter builders (`build_qdrant_access_filter`, `build_mongo_access_filter`, `validate_ingest_permission`).
+- [x] **1.3.3** Create `app/api/deps.py` with `get_current_user` (rejects `status != "active"` with `403`) and `require_admin` (`role in {"ceo", "cto"}`).
 
 ---
 
 ## Task 1.4 — Auth, Onboarding & Profile Schemas
-**Target File:** `app/models/schemas.py`
+**Target File:** [app/models/schemas.py](file:///l:/RAG/app/models/schemas.py)
 
-- [ ] **1.4.1** Define `HealthResponse`, `BootstrapAdminRequest`, `RequestAccessPayload`, `VerifyUserRequest`, `AdminCreateUserRequest`, `UpdateProfileRequest`, `UserResponse`, `PendingUsersResponse`, `TokenResponse`.
+- [x] **1.4.1** Define `HealthResponse`, `BootstrapAdminRequest`, `RequestAccessPayload`, `VerifyUserRequest`, `AdminCreateUserRequest`, `UpdateProfileRequest`, `UserResponse`, `PendingUsersResponse`, `TokenResponse`.
 
 ---
 
 ## Task 1.5 — MongoDB Data Service & Admin-Verified `AuthService`
-**Target Files:** `app/services/mongo_service.py`, `app/services/auth_service.py`
+**Target Files:** [app/services/mongo_service.py](file:///l:/RAG/app/services/mongo_service.py), [app/services/auth_service.py](file:///l:/RAG/app/services/auth_service.py)
 
-- [ ] **1.5.1** Create `app/services/mongo_service.py` (`MongoClient` lifecycle, `ping()`, `close()`).
-- [ ] **1.5.2** Create `app/services/auth_service.py` with:
+- [x] **1.5.1** Create `app/services/mongo_service.py` (`MongoClient` lifecycle, `ping()`, `close()`).
+- [x] **1.5.2** Create `app/services/auth_service.py` with:
   - Unique `username` index and `(status, created_at)` index on `users`
   - `bootstrap_admin(...)` (only when `users` collection is empty)
   - `request_access(...)` (`status="pending_verification"`)
   - `list_pending_users()`
   - `verify_user(...)` (`approve` / `reject`, assigns `role`, `department`, `manager_id`, `leave_balance`)
-  - `authenticate(...)` (blocks pending/rejected users with `403`)
+  - `authenticate(...)` (blocks pending/rejected users with `AccountStatusError`)
   - `get_user_profile(...)` and `update_profile(...)`
 
 ---
 
 ## Task 1.6 — FastAPI App, Health & Onboarding Endpoints
-**Target Files:** `app/api/auth_routes.py`, `app/api/routes.py`, `app/main.py`
+**Target Files:** [app/api/auth_routes.py](file:///l:/RAG/app/api/auth_routes.py), [app/api/routes.py](file:///l:/RAG/app/api/routes.py), [app/main.py](file:///l:/RAG/app/main.py)
 
-- [ ] **1.6.1** Wire `/auth/bootstrap-admin`, `/auth/request-access`, `/auth/pending-users`, `/auth/verify-user/{user_id}`, `/auth/users`, `/auth/login`, `/auth/me`, `/auth/profile`.
-- [ ] **1.6.2** Wire `/health` in `app/api/routes.py` and FastAPI lifespan in `app/main.py`.
+- [x] **1.6.1** Wire `/auth/bootstrap-admin`, `/auth/request-access`, `/auth/pending-users`, `/auth/verify-user/{user_id}`, `/auth/users`, `/auth/login`, `/auth/me`, `/auth/profile`.
+- [x] **1.6.2** Wire `/health` in `app/api/routes.py` and FastAPI lifespan in `app/main.py`.
 
 ---
 
