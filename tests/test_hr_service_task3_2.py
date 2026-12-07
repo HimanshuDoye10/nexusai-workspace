@@ -48,7 +48,7 @@ def test_submit_creates_pending_request_and_notifies_hr_and_manager(company: Com
         ("casual", d(7), d(7), "trip", "at least one day in advance"),
         ("earned", d(1), d(2), "trip", "at least one day in advance"),
         ("sick", d(29, 11), d(29, 11), "flu", "more than 7 days"),
-        ("casual", d(10), d(22), "trip", "Insufficient casual leave"),
+        ("casual", d(21), date(2027, 1, 2), "trip", "Insufficient casual leave"),
         ("casual", d(10), d(12), "   ", "reason is required"),
     ],
 )
@@ -77,9 +77,9 @@ def test_overlapping_requests_are_refused_until_the_earlier_one_is_rejected(
 
 
 def test_pending_requests_reserve_balance(company: CompanyEnv) -> None:
-    submit(company, start=d(10), end=d(17))  # 8 of 12 casual days
+    submit(company, start=d(21), end=d(28))  # 8 of 12 casual days
     with pytest.raises(ValueError, match="Insufficient casual leave"):
-        submit(company, start=d(20), end=d(24))  # 5 more would be 13
+        submit(company, start=d(10), end=d(14))  # 5 more would be 13
 
 
 def test_simultaneous_submissions_cannot_overbook(company: CompanyEnv) -> None:
@@ -173,7 +173,7 @@ def test_unrelated_users_cannot_decide(company: CompanyEnv, who: str) -> None:
 
 
 def test_leave_over_five_days_needs_hr_or_admin(company: CompanyEnv) -> None:
-    code = submit(company, start=d(14), end=d(19))["request_code"]  # 6 days
+    code = submit(company, start=d(21), end=d(26))["request_code"]  # 6 days
     with pytest.raises(PermissionError, match="HR Manager"):
         company.hr.decide_leave(company.users["sales_mgr"], code, "approve")
     assert company.hr.decide_leave(company.users["hr_mgr"], code, "approve")["status"] == "approved"
@@ -234,3 +234,24 @@ def test_role_helpers(company: CompanyEnv) -> None:
     assert company.hr.is_hr_staff(company.users["hr_mgr"]) is True
     assert company.hr.is_hr_staff(company.users["ceo"]) is True
     assert company.hr.is_hr_staff(company.users["sales_mgr"]) is False
+
+
+@pytest.mark.parametrize("leave_type", ["casual", "earned"])
+def test_leave_over_five_days_needs_fourteen_days_notice(
+    company: CompanyEnv, leave_type: str
+) -> None:
+    with pytest.raises(ValueError, match="at least 14 days in advance"):
+        submit(company, leave_type=leave_type, start=d(20), end=d(25))  # 6 days, 13 ahead
+    assert company.hr.list_leave_requests(company.users["ceo"]) == []
+
+    request = submit(company, leave_type=leave_type, start=d(21), end=d(26))  # 14 ahead
+    assert (request["days"], request["status"]) == (6, "pending")
+
+
+def test_five_days_of_leave_needs_only_one_days_notice(company: CompanyEnv) -> None:
+    assert submit(company, start=d(8), end=d(12))["days"] == 5
+
+
+def test_long_sick_leave_needs_no_advance_notice(company: CompanyEnv) -> None:
+    request = submit(company, leave_type="sick", start=d(7), end=d(12), reason="Surgery")
+    assert request["days"] == 6

@@ -66,7 +66,9 @@ SEED_DOCUMENTS: list[dict[str, Any]] = [
             "manager at least 24 hours in advance. Extended leaves over 5 days require HR Manager sign-off.\n"
             "Casual and earned leave must be requested at least one day before it starts. Sick leave "
             "may be filed on the day or up to 7 days afterwards. Leave is counted in calendar days, "
-            "including both the start and end date."
+            "including both the start and end date.\n"
+            "Casual or earned leave over 5 days must be requested at least 14 calendar days in advance. "
+            "Sick leave is exempt from this notice period."
         ),
     },
     {

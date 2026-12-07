@@ -18,6 +18,8 @@ LEAVE_TYPES: tuple[str, ...] = ("casual", "sick", "earned")
 LEAVE_STATUSES: tuple[str, ...] = ("pending", "approved", "rejected")
 HR_SIGNOFF_THRESHOLD_DAYS = 5
 SICK_BACKDATE_DAYS = 7
+# Planned leave longer than HR_SIGNOFF_THRESHOLD_DAYS must be requested this far ahead.
+EXTENDED_LEAVE_NOTICE_DAYS = 14
 
 
 class HRService:
@@ -190,6 +192,15 @@ class HRService:
             raise ValueError("Casual and earned leave must be requested at least one day in advance.")
 
         days = (end_date - start_date).days + 1
+        if (
+            kind != "sick"
+            and days > HR_SIGNOFF_THRESHOLD_DAYS
+            and start_date < today + timedelta(days=EXTENDED_LEAVE_NOTICE_DAYS)
+        ):
+            raise ValueError(
+                f"Leave over {HR_SIGNOFF_THRESHOLD_DAYS} days must be requested at least "
+                f"{EXTENDED_LEAVE_NOTICE_DAYS} days in advance."
+            )
         start_iso, end_iso = start_date.isoformat(), end_date.isoformat()
 
         with self._balance_lock:
