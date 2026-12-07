@@ -1,0 +1,48 @@
+"""SupervisorAgent: the root agent that answers general questions and routes the rest."""
+
+from collections.abc import Sequence
+
+from llama_index.core.agent.workflow import FunctionAgent
+from llama_index.core.llms import LLM
+
+from app.agents.base import (
+    SHARED_RULES,
+    SUPERVISOR_AGENT_NAME,
+    describe_session,
+    make_inbox_tools,
+    make_kb_search_tool,
+)
+from app.agents.context import AgentContext
+
+
+def build_supervisor_agent(
+    context: AgentContext, llm: LLM, specialists: Sequence[FunctionAgent]
+) -> FunctionAgent:
+    """The supervisor can read and route; it has no tools that change data."""
+    roster = "\n".join(f"- {agent.name}: {agent.description}" for agent in specialists)
+    return FunctionAgent(
+        name=SUPERVISOR_AGENT_NAME,
+        description="Understands the request and routes it to the right specialist.",
+        system_prompt=(
+            "You are SupervisorAgent, the front desk of NexusAI. "
+            f"{describe_session(context)}\n\n"
+            f"Specialists available to this user:\n{roster}\n\n"
+            "Hand off to a specialist for anything in their area, including every action. "
+            "Answer general company questions yourself with search_company_knowledge. "
+            "If no specialist or tool covers a request (for example IT tickets or expense "
+            "claims, which are not available yet), say so plainly.\n\n"
+            f"{SHARED_RULES}"
+        ),
+        tools=[
+            make_kb_search_tool(
+                context,
+                tool_name="search_company_knowledge",
+                description="Search company documents the user is allowed to read.",
+            ),
+            *make_inbox_tools(context),
+        ],
+        llm=llm,
+        can_handoff_to=[agent.name for agent in specialists],
+        allow_parallel_tool_calls=False,
+        streaming=False,
+    )

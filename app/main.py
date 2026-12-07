@@ -5,10 +5,16 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.agents.context import AgentServices
+from app.agents.orchestrator import ChatService
 from app.api.auth_routes import auth_router
+from app.api.chat_routes import chat_router
+from app.api.department_routes import department_router
 from app.api.routes import router
 from app.core.config import get_settings
+from app.services.audit_service import AuditService
 from app.services.auth_service import AuthService
+from app.services.hr_service import HRService
 from app.services.llm_service import GeminiService
 from app.services.mongo_service import MongoDataService
 from app.services.notification_service import NotificationService
@@ -36,7 +42,30 @@ async def lifespan(app: FastAPI):
         mongo_service=mongo_service,
     )
 
+    hr_service = HRService(
+        settings=settings,
+        mongo_service=mongo_service,
+        notification_service=notification_service,
+    )
+
+    chat_service = ChatService(
+        settings=settings,
+        llm_provider=lambda: gemini_service.llm,
+        services=AgentServices(
+            settings=settings,
+            mongo=mongo_service,
+            vector=vector_service,
+            auth=auth_service,
+            hr=hr_service,
+            notifications=notification_service,
+            tasks=task_service,
+            audit=AuditService(settings=settings, mongo_service=mongo_service),
+        ),
+    )
+
     app.state.settings = settings
+    app.state.chat_service = chat_service
+    app.state.hr_service = hr_service
     app.state.gemini_service = gemini_service
     app.state.mongo_service = mongo_service
     app.state.auth_service = auth_service
@@ -55,10 +84,11 @@ def create_app() -> FastAPI:
     settings = get_settings()
     application = FastAPI(
         title=settings.app_name,
-        version="0.2.0",
+        version="0.3.0",
         description=(
             "Enterprise RBAC Multi-Agent RAG API with Admin-verified onboarding, "
-            "3-tier MongoDB + Qdrant ingestion, notifications, and cross-agent tasks."
+            "3-tier MongoDB + Qdrant ingestion, notifications, cross-agent tasks, "
+            "HR leave workflow, and multi-agent chat."
         ),
         lifespan=lifespan,
     )
@@ -74,6 +104,10 @@ def create_app() -> FastAPI:
     application.include_router(auth_router)
     application.include_router(router, prefix="/api/v1")
     application.include_router(router)
+    application.include_router(department_router, prefix="/api/v1")
+    application.include_router(department_router)
+    application.include_router(chat_router, prefix="/api/v1")
+    application.include_router(chat_router)
     return application
 
 

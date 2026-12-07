@@ -40,6 +40,11 @@ class Settings(BaseSettings):
     mongo_users_collection: str = "users"
     mongo_notifications_collection: str = "notifications"
     mongo_tasks_collection: str = "agent_tasks"
+    mongo_leave_requests_collection: str = "leave_requests"
+
+    # Agents
+    agent_max_iterations: int = 15
+    agent_timeout_seconds: float = 90.0
 
     # Qdrant (Dedicated Vector Database for LlamaIndex)
     qdrant_path: str = "./data/qdrant"

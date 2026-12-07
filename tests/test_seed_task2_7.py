@@ -69,7 +69,8 @@ def test_seed_knowledge_base_is_idempotent_and_rbac_isolated() -> None:
         assert "sales_enterprise_playbook.md" in sales_sources
         assert "company_holidays_2026.md" in sales_sources
         assert "executive_q4_board_memo.md" not in sales_sources
-        assert "hr_leave_policy.md" not in sales_sources
+        # The leave policy is company-wide: other departments can read it
+        assert "hr_leave_policy.md" in sales_sources
         assert "alice_personal_notes.md" not in sales_sources
 
         hr_sources = asyncio.run(retrieve_sources(HR_MGR, "casual leave holiday Project Horizon"))
@@ -82,11 +83,67 @@ def test_seed_knowledge_base_is_idempotent_and_rbac_isolated() -> None:
         )
         assert "alice_personal_notes.md" in alice_sources
         assert "company_holidays_2026.md" in alice_sources
+        assert "hr_leave_policy.md" in alice_sources
         assert "sales_enterprise_playbook.md" not in alice_sources
         assert "executive_q4_board_memo.md" not in alice_sources
     finally:
         mongo_svc.client.drop_database(db_name)
         if q_client.collection_exists(collection_name):
             q_client.delete_collection(collection_name)
+        mongo_svc.close()
+        asyncio.run(vector_svc.aclose())
+
+
+def test_reseed_replaces_outdated_seed_copy_but_keeps_user_uploads() -> None:
+    db_name = "test_task3_1_reseed_db"
+    collection_name = "test_task3_1_reseed_chunks"
+    settings = Settings(
+        mongo_db_name=db_name,
+        qdrant_url="http://localhost:6333",
+        qdrant_collection_name=collection_name,
+    )
+    mongo_svc = MongoDataService(settings)
+    vector_svc = QdrantVectorStoreService(settings, GeminiService(settings))
+    q_client, _ = vector_svc._get_clients()
+
+    def drop() -> None:
+        mongo_svc.client.drop_database(db_name)
+        if q_client.collection_exists(collection_name):
+            q_client.delete_collection(collection_name)
+
+    try:
+        drop()
+        old = {
+            "source": "hr_leave_policy.md",
+            "department": "hr",
+            "owner_id": "hr_mgr",
+            "access_level": "department",
+        }
+        # The previous seeder's department-only copy, plus a user upload with the same name
+        for text, extra in (("Old seeded policy.", {"seeded": True}), ("My own notes.", {})):
+            _, chunks = vector_svc.ingest_text(text=text, metadata=extra, **old)
+            mongo_svc.save_document(content=text, metadata=extra, chunks_created=chunks, **old)
+
+        seed_knowledge_base(settings=settings)
+
+        docs = list(mongo_svc.collection(settings.mongo_documents_collection).find(
+            {"source": "hr_leave_policy.md"}
+        ))
+        seeded = [d for d in docs if d["metadata"].get("seeded")]
+        assert len(seeded) == 1
+        assert (seeded[0]["department"], seeded[0]["access_level"]) == ("general", "public")
+        assert [d["content"] for d in docs if not d["metadata"].get("seeded")] == ["My own notes."]
+
+        points, _ = q_client.scroll(collection_name, limit=100, with_payload=True)
+        policy_texts = sorted(
+            p.payload.get("_node_content", "")
+            for p in points
+            if p.payload.get("source") == "hr_leave_policy.md"
+        )
+        assert len(policy_texts) == 2
+        assert not any("Old seeded policy." in t for t in policy_texts)
+        assert any("My own notes." in t for t in policy_texts)
+    finally:
+        drop()
         mongo_svc.close()
         asyncio.run(vector_svc.aclose())

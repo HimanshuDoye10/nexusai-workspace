@@ -12,6 +12,8 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from qdrant_client import models  # noqa: E402
+
 from app.core.config import Settings, get_settings  # noqa: E402
 from app.core.constants import AccessLevelType  # noqa: E402
 from app.services.llm_service import GeminiService  # noqa: E402
@@ -50,9 +52,10 @@ SEED_DOCUMENTS: list[dict[str, Any]] = [
     },
     {
         "source": "hr_leave_policy.md",
-        "department": "hr",
+        # Company-wide: managers only see public documents under their department or "general".
+        "department": "general",
         "owner_id": "hr_mgr",
-        "access_level": "department",
+        "access_level": "public",
         "text": (
             "# HR Leave and Attendance Policy\n"
             "Annual leave allowances per verified employee:\n"
@@ -60,7 +63,10 @@ SEED_DOCUMENTS: list[dict[str, Any]] = [
             "- Sick Leave: 8 days/year\n"
             "- Earned Leave: 15 days/year\n"
             "Leave requests of 3 days or fewer require notification to both HR and the reporting "
-            "manager at least 24 hours in advance. Extended leaves over 5 days require HR Manager sign-off."
+            "manager at least 24 hours in advance. Extended leaves over 5 days require HR Manager sign-off.\n"
+            "Casual and earned leave must be requested at least one day before it starts. Sick leave "
+            "may be filed on the day or up to 7 days afterwards. Leave is counted in calendar days, "
+            "including both the start and end date."
         ),
     },
     {
@@ -146,6 +152,28 @@ SEED_DOCUMENTS: list[dict[str, Any]] = [
 ]
 
 
+def _remove_seeded_copies(docs_col, q_client, collection_name: str, source: str) -> None:
+    """Delete earlier seeder-written copies of a source. User uploads are never touched."""
+    docs_col.delete_many({"source": source, "metadata.seeded": True})
+    if q_client.collection_exists(collection_name):
+        q_client.delete(
+            collection_name=collection_name,
+            points_selector=models.FilterSelector(
+                filter=models.Filter(
+                    must=[
+                        models.FieldCondition(
+                            key="source", match=models.MatchValue(value=source)
+                        ),
+                        models.FieldCondition(
+                            key="seeded", match=models.MatchValue(value=True)
+                        ),
+                    ]
+                )
+            ),
+            wait=True,
+        )
+
+
 def seed_knowledge_base(
     settings: Settings | None = None,
     *,
@@ -177,17 +205,22 @@ def seed_knowledge_base(
 
         for item in SEED_DOCUMENTS:
             access_level: AccessLevelType = item["access_level"]
-            existing = docs_col.find_one(
-                {
-                    "source": item["source"],
-                    "department": item["department"],
-                    "owner_id": item["owner_id"],
-                    "access_level": access_level,
-                }
+            seeded_copies = list(
+                docs_col.find({"source": item["source"], "metadata.seeded": True})
             )
-            if existing is not None:
+            up_to_date = len(seeded_copies) == 1 and (
+                seeded_copies[0].get("department") == item["department"]
+                and seeded_copies[0].get("owner_id") == item["owner_id"]
+                and seeded_copies[0].get("access_level") == access_level
+                and seeded_copies[0].get("content") == item["text"]
+            )
+            if up_to_date:
                 skipped += 1
                 continue
+            if seeded_copies:
+                _remove_seeded_copies(
+                    docs_col, q_client, cfg.qdrant_collection_name, item["source"]
+                )
 
             _, chunks = vector_service.ingest_text(
                 text=item["text"],

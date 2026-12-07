@@ -1,5 +1,6 @@
 """Pydantic request and response schemas for health, onboarding, auth, ingestion, and bus APIs."""
 
+from datetime import date
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -368,3 +369,86 @@ class UpdateTaskStatusRequest(BaseModel):
 
     status: TaskStatusType
     result: str | None = Field(default=None, max_length=2000)
+
+
+class LeaveRequestCreate(BaseModel):
+    """Payload to submit a leave request."""
+
+    leave_type: Literal["casual", "sick", "earned"]
+    start_date: date
+    end_date: date
+    reason: str = Field(..., min_length=1, max_length=500)
+
+
+class LeaveDecisionRequest(BaseModel):
+    """Approve or reject a pending leave request."""
+
+    decision: Literal["approve", "reject"]
+    comment: str = Field(default="", max_length=500)
+
+
+class LeaveRequestItem(BaseModel):
+    """Stored leave request."""
+
+    id: str
+    request_code: str
+    user_id: str
+    username: str
+    department: str | None = None
+    manager_id: str | None = None
+    leave_type: str
+    start_date: str
+    end_date: str
+    days: int
+    reason: str
+    status: str
+    reviewed_by: str | None = None
+    review_comment: str = ""
+    reviewed_at: str | None = None
+    created_at: str
+
+
+class LeaveRequestListResponse(BaseModel):
+    """Leave requests visible to the authenticated user."""
+
+    total: int
+    requests: list[LeaveRequestItem] = Field(default_factory=list)
+
+
+class ChatTurn(BaseModel):
+    """One earlier message in the conversation."""
+
+    role: Literal["user", "assistant"]
+    content: str = Field(..., min_length=1, max_length=4000)
+
+
+class QueryRequest(BaseModel):
+    """A chat message for the agents, with optional earlier turns."""
+
+    message: str = Field(..., min_length=1, max_length=4000)
+    history: list[ChatTurn] = Field(default_factory=list, max_length=20)
+
+    @field_validator("message")
+    @classmethod
+    def check_message(cls, value: str) -> str:
+        return _validate_non_blank(value, "message", 1)
+
+
+class ActionItem(BaseModel):
+    """A change an agent made on the user's behalf."""
+
+    agent: str
+    action: str
+    ref_collection: str
+    ref_id: str
+    summary: str
+
+
+class QueryResponse(BaseModel):
+    """The agents' reply plus what they did and read to produce it."""
+
+    reply: str
+    agents_involved: list[str] = Field(default_factory=list)
+    actions_executed: list[ActionItem] = Field(default_factory=list)
+    notifications_created: list[dict[str, Any]] = Field(default_factory=list)
+    sources: list[dict[str, Any]] = Field(default_factory=list)

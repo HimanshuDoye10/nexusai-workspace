@@ -4,9 +4,11 @@ import jwt
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 
+from app.agents.orchestrator import ChatService
 from app.core.config import Settings, get_settings
 from app.core.security import AuthenticatedUser, decode_access_token, is_admin_role
 from app.services.auth_service import AuthService
+from app.services.hr_service import HRService
 from app.services.mongo_service import MongoDataService
 from app.services.notification_service import NotificationService
 from app.services.task_service import TaskService
@@ -38,6 +40,16 @@ def get_notification_service(request: Request) -> NotificationService:
 def get_task_service(request: Request) -> TaskService:
     """Return the app's TaskService."""
     return request.app.state.task_service
+
+
+def get_hr_service(request: Request) -> HRService:
+    """Return the app's HRService."""
+    return request.app.state.hr_service
+
+
+def get_chat_service(request: Request) -> ChatService:
+    """Return the app's multi-agent ChatService."""
+    return request.app.state.chat_service
 
 
 def get_current_user(
