@@ -21,13 +21,13 @@ from app.services.auth_service import AccountStatusError, AuthService
 auth_router = APIRouter(prefix="/auth", tags=["Authentication & Onboarding"])
 
 
-def _raise_for_value_error(exc: ValueError) -> None:
+def _value_error_to_http_exception(exc: ValueError) -> HTTPException:
     msg = str(exc)
     if "already exists" in msg:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=msg) from exc
+        return HTTPException(status_code=status.HTTP_409_CONFLICT, detail=msg)
     if "MONGO_URI" in msg:
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=msg) from exc
-    raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=msg) from exc
+        return HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=msg)
+    return HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=msg)
 
 
 @auth_router.post(
@@ -52,7 +52,7 @@ def bootstrap_admin(
     except PermissionError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except ValueError as exc:
-        _raise_for_value_error(exc)
+        raise _value_error_to_http_exception(exc) from exc
     except PyMongoError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -81,7 +81,7 @@ def request_access(
         )
         return UserResponse(**user)
     except ValueError as exc:
-        _raise_for_value_error(exc)
+        raise _value_error_to_http_exception(exc) from exc
     except PyMongoError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -131,7 +131,7 @@ def verify_user(
     except LookupError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except ValueError as exc:
-        _raise_for_value_error(exc)
+        raise _value_error_to_http_exception(exc) from exc
     except PyMongoError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -164,7 +164,7 @@ def create_user_by_admin(
         )
         return UserResponse(**user)
     except ValueError as exc:
-        _raise_for_value_error(exc)
+        raise _value_error_to_http_exception(exc) from exc
     except PyMongoError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

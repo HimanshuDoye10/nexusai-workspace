@@ -235,6 +235,8 @@ class AuthService:
 
         collection.update_one({"_id": object_id}, {"$set": update_fields})
         updated = collection.find_one({"_id": object_id})
+        if not updated:
+            raise LookupError(f"User '{user_id}' not found.")
         return self._to_user_dict(updated)
 
     def create_user_by_admin(
