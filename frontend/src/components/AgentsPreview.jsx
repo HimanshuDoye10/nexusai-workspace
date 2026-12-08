@@ -11,8 +11,8 @@ export default function AgentsPreview({ user, isAdmin, onNavigate }) {
               <Sparkles size={16} /> Enterprise Multi-Agent Directory
             </h3>
             <p className="muted">
-              SupervisorAgent orchestrates HRAgent (all users) and ExecutiveAdminAgent (CEO/CTO)
-              live in Day 3; remaining department specialists roll out across Days 4–6.
+              SupervisorAgent orchestrates HRAgent (Day 3), TechAgent, FinanceAgent, SupportAgent
+              (Day 4), and ExecutiveAdminAgent (CEO/CTO); commercial specialists arrive in Days 5–6.
             </p>
           </div>
           {onNavigate ? (
@@ -32,10 +32,10 @@ export default function AgentsPreview({ user, isAdmin, onNavigate }) {
               <Bot size={18} />
             </div>
             <div>
-              <strong>SupervisorAgent → HRAgent (Live · Day 3)</strong>
+              <strong>SupervisorAgent → HR, Tech, Finance &amp; Support (Live · Days 3–4)</strong>
               <p className="muted">
-                Handles leave requests, leave balances, HR policy search, employee profile checks,
-                grievances, and new-hire IT handoffs strictly under your RBAC scope.
+                Executes leave workflows, IT/incident ticketing, expense approvals &amp; budgets,
+                and linked Support-to-Tech/Finance escalations strictly under your RBAC scope.
               </p>
             </div>
           </div>
@@ -49,10 +49,10 @@ export default function AgentsPreview({ user, isAdmin, onNavigate }) {
                 <Crown size={18} />
               </div>
               <div>
-                <strong>ExecutiveAdminAgent (Live · Day 3)</strong>
+                <strong>ExecutiveAdminAgent (Live · Days 3–4)</strong>
                 <p className="muted">
-                  Full cross-department analytics, company announcements, onboarding approvals, and
-                  audit logs enabled for {user.role.toUpperCase()}.
+                  Full cross-department KPIs (including live tickets &amp; expenses), announcements,
+                  onboarding approvals, and audit logs enabled for {user.role.toUpperCase()}.
                 </p>
               </div>
             </div>
@@ -64,7 +64,12 @@ export default function AgentsPreview({ user, isAdmin, onNavigate }) {
           {DEPARTMENT_DIRECTORY.map((dept) => {
             const isOwnDept = user.department === dept.id;
             const unlocked = isAdmin || (user.role === 'manager' && isOwnDept);
-            const isLive = dept.id === 'hr';
+            const liveLabel =
+              dept.id === 'hr'
+                ? 'Live · Day 3'
+                : ['technology', 'finance', 'support'].includes(dept.id)
+                  ? 'Live · Day 4'
+                  : null;
             return (
               <div key={dept.id} className="dept-card">
                 <div className="dept-card-top">
@@ -73,15 +78,13 @@ export default function AgentsPreview({ user, isAdmin, onNavigate }) {
                     <strong>{dept.agent}</strong>
                   </span>
                   <span className={`access-tag ${unlocked ? 'access-open' : 'access-limited'}`}>
-                    {isLive ? (
-                      'Live · Day 3'
-                    ) : unlocked ? (
+                    {liveLabel || (unlocked ? (
                       'Department Scope'
                     ) : (
                       <>
                         <Lock size={11} /> Self-Service Only
                       </>
-                    )}
+                    ))}
                   </span>
                 </div>
                 <div className="dept-sub">{dept.name}</div>

@@ -8,11 +8,19 @@ const VIEW_TITLES = {
   },
   chat: {
     title: 'Multi-Agent Assistant',
-    subtitle: 'Chat with SupervisorAgent, HRAgent, and ExecutiveAdminAgent scoped to your role',
+    subtitle: 'Chat with Supervisor, HR, Tech, Finance, Support, and Executive agents',
   },
   leaves: {
     title: 'Leave & Time Off Workflow',
     subtitle: 'Submit leave requests, track available days, and process manager/HR approvals',
+  },
+  tickets: {
+    title: 'Tickets & Incidents',
+    subtitle: 'Manage IT helpdesk, P0–P3 production incidents, and customer support escalations',
+  },
+  expenses: {
+    title: 'Expenses & Department Budgets',
+    subtitle: 'Submit expense claims, monitor budgets, and process finance/executive approvals',
   },
   knowledge: {
     title: 'Company Knowledge Base',
@@ -32,7 +40,7 @@ const VIEW_TITLES = {
   },
   agents: {
     title: 'Department AI Agents',
-    subtitle: 'Active Day 3 agents and upcoming enterprise department workflows',
+    subtitle: 'Active Day 3–4 specialist agents and upcoming Days 5–6 workflows',
   },
 };
 

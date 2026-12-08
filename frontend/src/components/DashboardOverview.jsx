@@ -86,6 +86,20 @@ export default function DashboardOverview({
           <button
             type="button"
             className="btn btn-ghost"
+            onClick={() => onNavigate('tickets')}
+          >
+            Tickets &amp; Incidents
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => onNavigate('expenses')}
+          >
+            Expenses &amp; Budget
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost"
             onClick={() => onNavigate('knowledge')}
           >
             Knowledge Base
@@ -195,7 +209,11 @@ export default function DashboardOverview({
                     <Bot size={12} /> {dept.agent}
                   </span>
                   <span className="phase-note">
-                    {dept.id === 'hr' ? 'Live · Day 3' : 'Rollout: Days 4–6'}
+                    {dept.id === 'hr'
+                      ? 'Live · Day 3'
+                      : ['technology', 'finance', 'support'].includes(dept.id)
+                        ? 'Live · Day 4'
+                        : 'Rollout: Days 5–6'}
                   </span>
                 </div>
               </div>

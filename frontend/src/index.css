@@ -1880,3 +1880,198 @@ textarea:focus {
     align-items: stretch;
   }
 }
+
+/* ---------- Markdown Rendering inside Agent Chat ---------- */
+.md-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: #e2e8f0;
+  font-size: 0.9rem;
+  line-height: 1.58;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.md-h {
+  margin: 6px 0 2px;
+  color: #f8fafc;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.md-h1 {
+  font-size: 1.12rem;
+}
+
+.md-h2 {
+  font-size: 1.03rem;
+}
+
+.md-h3 {
+  font-size: 0.96rem;
+  color: #c7d2fe;
+}
+
+.md-h4 {
+  font-size: 0.91rem;
+  color: #bae6fd;
+}
+
+.md-p {
+  margin: 0;
+}
+
+.md-strong {
+  color: #f8fafc;
+  font-weight: 600;
+}
+
+.md-em {
+  color: #cbd5e1;
+}
+
+.md-ul,
+.md-ol {
+  margin: 2px 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.md-li > .md-ul,
+.md-li > .md-ol {
+  margin-top: 4px;
+}
+
+.md-li::marker {
+  color: #818cf8;
+}
+
+.md-hr {
+  border: 0;
+  border-top: 1px solid rgba(148, 163, 184, 0.2);
+  margin: 6px 0;
+}
+
+.md-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.82em;
+  background: rgba(99, 102, 241, 0.16);
+  color: #c7d2fe;
+  padding: 1px 6px;
+  border-radius: 5px;
+  border: 1px solid rgba(99, 102, 241, 0.25);
+}
+
+.md-pre {
+  margin: 4px 0;
+  padding: 10px 12px;
+  background: #060913;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 8px;
+  overflow-x: auto;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: #cbd5e1;
+}
+
+.md-quote {
+  margin: 4px 0;
+  padding: 6px 12px;
+  border-left: 3px solid #6366f1;
+  background: rgba(99, 102, 241, 0.08);
+  border-radius: 0 8px 8px 0;
+  color: #cbd5e1;
+}
+
+.md-link {
+  color: #38bdf8;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.md-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin: 4px 0;
+}
+
+.md-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.83rem;
+}
+
+.md-table th,
+.md-table td {
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  padding: 6px 10px;
+  text-align: left;
+}
+
+.md-table th {
+  background: rgba(99, 102, 241, 0.14);
+  color: #e2e8f0;
+  font-weight: 600;
+}
+
+/* ---------- Tickets, Incidents & Finance Panels (Day 4) ---------- */
+.stack-md {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.budget-kpi-grid {
+  margin-bottom: 4px;
+}
+
+.prio-P0 {
+  background: rgba(239, 68, 68, 0.18);
+  color: #fca5a5;
+  border-color: rgba(239, 68, 68, 0.42);
+}
+
+.prio-P1 {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fcd34d;
+  border-color: rgba(245, 158, 11, 0.36);
+}
+
+.prio-P2 {
+  background: rgba(56, 189, 248, 0.14);
+  color: #38bdf8;
+  border-color: rgba(56, 189, 248, 0.32);
+}
+
+.prio-P3 {
+  background: rgba(148, 163, 184, 0.14);
+  color: #cbd5e1;
+  border-color: rgba(148, 163, 184, 0.28);
+}
+
+.ticket-status-open {
+  background: rgba(56, 189, 248, 0.14);
+  color: #38bdf8;
+  border-color: rgba(56, 189, 248, 0.32);
+}
+
+.ticket-status-in_progress {
+  background: rgba(245, 158, 11, 0.14);
+  color: #fbbf24;
+  border-color: rgba(245, 158, 11, 0.32);
+}
+
+.ticket-status-resolved {
+  background: rgba(16, 185, 129, 0.14);
+  color: #34d399;
+  border-color: rgba(16, 185, 129, 0.32);
+}
+
+.ticket-status-closed {
+  background: rgba(148, 163, 184, 0.16);
+  color: #94a3b8;
+  border-color: rgba(148, 163, 184, 0.3);
+}

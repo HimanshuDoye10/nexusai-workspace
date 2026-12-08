@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { agentApi } from '../api/agentApi';
 import { formatDepartmentName } from '../constants/org';
+import MarkdownMessage from './MarkdownMessage';
 
 function addDaysIso(offsetDays) {
   const dt = new Date();
@@ -36,28 +37,31 @@ function buildQuickPrompts(user, isAdmin) {
       label: 'Request 3 days leave',
       text: `I need 3 days casual leave from ${tomorrow} to ${endDay} for personal travel.`,
     },
+    {
+      label: 'Open IT ticket',
+      text: 'Please create a P2 IT ticket for VPN client certificate renewal on my laptop.',
+    },
+    {
+      label: 'Submit expense claim',
+      text: 'Submit a $245.50 travel expense claim in USD for client onsite flight.',
+    },
+    {
+      label: 'Report support bug + refund',
+      text: 'Create a P1 customer support ticket for Globex 502 PDF crash and escalate the bug to TechAgent and $499 duplicate charge refund to FinanceAgent.',
+    },
   ];
 
   if (isAdmin || user.role === 'manager') {
     prompts.push({
-      label: 'List pending leave requests',
-      text: 'Show all pending leave requests that I can review.',
+      label: 'Check department budget',
+      text: `Check the remaining budget for the ${user.department || 'sales'} department.`,
     });
   }
 
   if (isAdmin) {
     prompts.push({
-      label: 'Company KPIs & pending approvals',
-      text: 'Give me a company KPI summary and list any pending user onboarding requests.',
-    });
-    prompts.push({
-      label: 'Inspect recent audit logs',
-      text: 'Inspect the latest multi-agent query audit logs and recent tasks.',
-    });
-  } else {
-    prompts.push({
-      label: 'Test public company FAQ',
-      text: 'What are our global office hubs and core collaboration hours?',
+      label: 'Company KPIs & onboarding',
+      text: 'Give me a company KPI summary across tickets, expenses, and pending onboarding approvals.',
     });
   }
 
@@ -175,10 +179,32 @@ export default function ChatPanel({
           <span className="agent-pill">
             <Shield size={13} /> HRAgent ·{' '}
             {isAdmin || isHrManager
-              ? 'Full HR Authority'
+              ? 'Full HR'
               : user.role === 'manager'
-                ? 'Self-Service + Team Approvals'
-                : 'Self-Service Only'}
+                ? 'Self + Team Approvals'
+                : 'Self-Service'}
+          </span>
+          <span className="agent-pill">
+            <Bot size={13} /> TechAgent ·{' '}
+            {isAdmin || (user.role === 'manager' && user.department === 'technology')
+              ? 'Full IT / Onboarding'
+              : 'IT & Incidents'}
+          </span>
+          <span className="agent-pill">
+            <Bot size={13} /> FinanceAgent ·{' '}
+            {isAdmin || (user.role === 'manager' && user.department === 'finance')
+              ? isAdmin
+                ? 'All + >$2,500'
+                : 'Approvals ≤$2,500'
+              : user.role === 'manager'
+                ? 'Claims + Budget'
+                : 'Expense Claims'}
+          </span>
+          <span className="agent-pill">
+            <Bot size={13} /> SupportAgent ·{' '}
+            {isAdmin || (user.role === 'manager' && user.department === 'support')
+              ? 'Full Support Queue'
+              : 'Tickets & Escalations'}
           </span>
           {isAdmin ? (
             <span className="agent-pill agent-pill-exec">
@@ -241,7 +267,11 @@ export default function ChatPanel({
                     ) : null}
                   </div>
 
-                  <p className="chat-text">{msg.content}</p>
+                  {msg.role === 'user' ? (
+                    <p className="chat-text">{msg.content}</p>
+                  ) : (
+                    <MarkdownMessage content={msg.content} />
+                  )}
 
                   {msg.actionsExecuted?.length ? (
                     <div className="chat-trace-block">

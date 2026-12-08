@@ -8,11 +8,13 @@ import ApiTraceDrawer from './components/ApiTraceDrawer';
 import AuthGate from './components/AuthGate';
 import ChatPanel from './components/ChatPanel';
 import DashboardOverview from './components/DashboardOverview';
+import FinancePanel from './components/FinancePanel';
 import InboxPanel from './components/InboxPanel';
 import KnowledgePanel from './components/KnowledgePanel';
 import LeavePanel from './components/LeavePanel';
 import ProfilePanel from './components/ProfilePanel';
 import Sidebar from './components/Sidebar';
+import TicketsPanel from './components/TicketsPanel';
 import TopBar from './components/TopBar';
 import { ADMIN_ROLES } from './constants/org';
 
@@ -244,6 +246,22 @@ export default function App() {
               user={user}
               isAdmin={isAdmin}
               onLeaveMutated={refreshWorkspaceState}
+            />
+          )}
+          {activeView === 'tickets' && (
+            <TicketsPanel
+              token={token}
+              user={user}
+              isAdmin={isAdmin}
+              onTicketsMutated={refreshWorkspaceState}
+            />
+          )}
+          {activeView === 'expenses' && (
+            <FinancePanel
+              token={token}
+              user={user}
+              isAdmin={isAdmin}
+              onFinanceMutated={refreshWorkspaceState}
             />
           )}
           {activeView === 'knowledge' && (

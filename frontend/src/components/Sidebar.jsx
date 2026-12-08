@@ -8,7 +8,9 @@ import {
   MessageSquare,
   ShieldCheck,
   Sparkles,
+  Ticket,
   UserCircle2,
+  Wallet,
 } from 'lucide-react';
 import { formatDepartmentName, getInitials } from '../constants/org';
 
@@ -25,6 +27,8 @@ export default function Sidebar({
     { id: 'overview', label: 'Overview', icon: LayoutDashboard },
     { id: 'chat', label: 'Agent Chat', icon: MessageSquare },
     { id: 'leaves', label: 'Leave & Time Off', icon: CalendarDays },
+    { id: 'tickets', label: 'Tickets & Incidents', icon: Ticket },
+    { id: 'expenses', label: 'Expenses & Budget', icon: Wallet },
     { id: 'knowledge', label: 'Knowledge Base', icon: BookOpen },
     {
       id: 'inbox',
