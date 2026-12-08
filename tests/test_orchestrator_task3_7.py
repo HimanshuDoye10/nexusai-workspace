@@ -35,12 +35,15 @@ def audit(company: CompanyEnv) -> list[dict]:
     return build_services(company).audit.list_recent()
 
 
+_DAY4_CORE = ["SupervisorAgent", "HRAgent", "TechAgent", "FinanceAgent", "SupportAgent"]
+
+
 @pytest.mark.parametrize(
     ("username", "expected"),
     [
-        ("alice", ["SupervisorAgent", "HRAgent"]),
-        ("sales_mgr", ["SupervisorAgent", "HRAgent"]),
-        ("ceo", ["SupervisorAgent", "HRAgent", "ExecutiveAdminAgent"]),
+        ("alice", _DAY4_CORE),
+        ("sales_mgr", _DAY4_CORE),
+        ("ceo", [*_DAY4_CORE, "ExecutiveAdminAgent"]),
     ],
 )
 def test_registry_mounts_agents_by_role(

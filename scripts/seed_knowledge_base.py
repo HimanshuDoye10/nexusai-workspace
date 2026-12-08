@@ -115,8 +115,25 @@ SEED_DOCUMENTS: list[dict[str, Any]] = [
         "access_level": "department",
         "text": (
             "# Finance Expense and Reimbursement Policy\n"
-            "Employees may submit travel, conference, and home-office expenses with itemized receipts. "
-            "Claims up to $500 are auto-queued for Finance review; claims over $2,500 require CFO/CEO approval."
+            "Employees may submit travel, equipment, software, meals, conference, and home-office expenses "
+            "with itemized receipts. Claims up to $500 undergo standard Finance review; claims up to $2,500 "
+            "may be approved by the Finance Manager, while claims over $2,500 require CEO or CTO approval. "
+            "Self-approval is prohibited."
+        ),
+    },
+    {
+        "source": "support_refund_sla_kb.md",
+        "department": "support",
+        "owner_id": "support_mgr",
+        "access_level": "department",
+        "text": (
+            "# Customer Support Troubleshooting and Refund Escalation Policy\n"
+            "Support SLAs: Platinum accounts receive 15-minute P0 and 30-minute P1 first response; "
+            "Gold accounts receive 4-hour response.\n"
+            "Technical crashes, API 5xx errors, or SSO failures must be escalated via a linked Technology "
+            "ticket to TechAgent. Duplicate charges, SLA outage credits, or billing refund requests must "
+            "be escalated to FinanceAgent for refund claim review. Expansion opportunities or churn risks "
+            "are flagged to SalesAgent."
         ),
     },
     {

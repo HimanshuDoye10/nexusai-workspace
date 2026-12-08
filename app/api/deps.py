@@ -8,10 +8,12 @@ from app.agents.orchestrator import ChatService
 from app.core.config import Settings, get_settings
 from app.core.security import AuthenticatedUser, decode_access_token, is_admin_role
 from app.services.auth_service import AuthService
+from app.services.finance_service import FinanceService
 from app.services.hr_service import HRService
 from app.services.mongo_service import MongoDataService
 from app.services.notification_service import NotificationService
 from app.services.task_service import TaskService
+from app.services.ticket_service import TicketService
 from app.services.vector_store import QdrantVectorStoreService
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
@@ -45,6 +47,16 @@ def get_task_service(request: Request) -> TaskService:
 def get_hr_service(request: Request) -> HRService:
     """Return the app's HRService."""
     return request.app.state.hr_service
+
+
+def get_ticket_service(request: Request) -> TicketService:
+    """Return the app's TicketService."""
+    return request.app.state.ticket_service
+
+
+def get_finance_service(request: Request) -> FinanceService:
+    """Return the app's FinanceService."""
+    return request.app.state.finance_service
 
 
 def get_chat_service(request: Request) -> ChatService:

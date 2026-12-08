@@ -452,3 +452,206 @@ class QueryResponse(BaseModel):
     actions_executed: list[ActionItem] = Field(default_factory=list)
     notifications_created: list[dict[str, Any]] = Field(default_factory=list)
     sources: list[dict[str, Any]] = Field(default_factory=list)
+
+
+TicketDepartmentType = Literal["technology", "support", "operations", "hr"]
+TicketKindType = Literal["it", "access", "incident", "customer_support", "grievance"]
+TicketPriorityType = Literal["P0", "P1", "P2", "P3"]
+TicketStatusType = Literal["open", "in_progress", "resolved", "closed"]
+ExpenseCategoryType = Literal[
+    "travel", "equipment", "software", "meals", "conference", "refund", "other"
+]
+ExpenseStatusType = Literal["pending", "approved", "rejected"]
+
+
+class TicketCreateRequest(BaseModel):
+    """Payload to create a technology, support, operations, or HR ticket."""
+
+    department: TicketDepartmentType = "technology"
+    ticket_type: TicketKindType = "it"
+    priority: TicketPriorityType = "P2"
+    title: str = Field(..., min_length=3, max_length=200)
+    description: str = Field(..., min_length=1, max_length=4000)
+    assigned_agent: str | None = Field(default=None, max_length=64)
+    linked_ticket_id: str | None = Field(default=None, max_length=32)
+
+    @field_validator("title")
+    @classmethod
+    def check_title(cls, value: str) -> str:
+        return _validate_non_blank(value, "title", 3)
+
+    @field_validator("description")
+    @classmethod
+    def check_description(cls, value: str) -> str:
+        return _validate_non_blank(value, "description", 1)
+
+    @field_validator("assigned_agent")
+    @classmethod
+    def clean_assigned_agent(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        return value.strip()
+
+    @field_validator("linked_ticket_id")
+    @classmethod
+    def clean_linked_ticket(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        return value.strip().upper()
+
+
+class TicketUpdateRequest(BaseModel):
+    """Payload to update ticket status, resolution notes, links, or assignee."""
+
+    status: TicketStatusType | None = None
+    resolution_note: str | None = Field(default=None, max_length=2000)
+    linked_ticket_id: str | None = Field(default=None, max_length=32)
+    assignee: str | None = Field(default=None, max_length=64)
+
+    @field_validator("resolution_note")
+    @classmethod
+    def clean_resolution_note(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        return cleaned or None
+
+    @field_validator("linked_ticket_id")
+    @classmethod
+    def clean_update_link(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        return value.strip().upper()
+
+    @field_validator("assignee")
+    @classmethod
+    def clean_assignee(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        return value.strip().lower()
+
+    @model_validator(mode="after")
+    def require_at_least_one_field(self) -> "TicketUpdateRequest":
+        if (
+            self.status is None
+            and self.resolution_note is None
+            and self.linked_ticket_id is None
+            and self.assignee is None
+        ):
+            raise ValueError(
+                "Provide at least one field to update (status, resolution_note, linked_ticket_id, or assignee)."
+            )
+        return self
+
+
+class TicketItem(BaseModel):
+    """Stored IT, incident, support, or HR ticket record."""
+
+    id: str
+    ticket_code: str
+    department: str
+    ticket_type: str
+    priority: str
+    title: str
+    description: str
+    status: str
+    created_by: str
+    assigned_agent: str | None = None
+    assignee: str | None = None
+    linked_ticket_id: str | None = None
+    task_code: str | None = None
+    resolution_note: str = ""
+    updated_by: str | None = None
+    created_at: str
+    updated_at: str
+
+
+class TicketListResponse(BaseModel):
+    """Tickets visible to the authenticated user."""
+
+    total: int
+    tickets: list[TicketItem] = Field(default_factory=list)
+
+
+class ExpenseCreateRequest(BaseModel):
+    """Payload to submit an employee expense or refund claim."""
+
+    amount: float = Field(..., gt=0, le=1_000_000)
+    currency: str = Field(default="USD", min_length=3, max_length=8)
+    category: ExpenseCategoryType = "other"
+    description: str = Field(..., min_length=1, max_length=1000)
+    department: str | None = Field(default=None)
+    ticket_ref: str | None = Field(default=None, max_length=32)
+
+    @field_validator("currency")
+    @classmethod
+    def clean_currency(cls, value: str) -> str:
+        cleaned = _validate_non_blank(value, "currency", 3)
+        return cleaned.upper()
+
+    @field_validator("description")
+    @classmethod
+    def check_expense_description(cls, value: str) -> str:
+        return _validate_non_blank(value, "description", 1)
+
+    @field_validator("department")
+    @classmethod
+    def clean_expense_department(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        return normalize_department(value)
+
+    @field_validator("ticket_ref")
+    @classmethod
+    def clean_ticket_ref(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        return value.strip().upper()
+
+
+class ExpenseDecisionRequest(BaseModel):
+    """Approve or reject a pending expense claim."""
+
+    decision: Literal["approve", "reject"]
+    comment: str = Field(default="", max_length=500)
+
+
+class ExpenseItem(BaseModel):
+    """Stored expense or refund claim."""
+
+    id: str
+    claim_code: str
+    user_id: str
+    username: str
+    department: str
+    amount: float
+    currency: str
+    category: str
+    description: str
+    ticket_ref: str | None = None
+    status: str
+    requires_executive_approval: bool = False
+    reviewed_by: str | None = None
+    review_comment: str = ""
+    reviewed_at: str | None = None
+    created_at: str
+
+
+class ExpenseListResponse(BaseModel):
+    """Expense claims visible to the authenticated user."""
+
+    total: int
+    expenses: list[ExpenseItem] = Field(default_factory=list)
+
+
+class DepartmentBudgetResponse(BaseModel):
+    """Budget allocation and spend snapshot for one department."""
+
+    department: str
+    currency: str = "USD"
+    allocated_budget: float
+    approved_spend: float
+    pending_exposure: float
+    remaining_budget: float
+    approved_claims_count: int = 0
+    pending_claims_count: int = 0

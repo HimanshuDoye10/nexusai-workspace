@@ -13,6 +13,9 @@ CEO = AuthenticatedUser(id="1", username="ceo", role="ceo", department="executiv
 SALES_MGR = AuthenticatedUser(id="2", username="sales_mgr", role="manager", department="sales")
 HR_MGR = AuthenticatedUser(id="3", username="hr_mgr", role="manager", department="hr")
 ALICE = AuthenticatedUser(id="4", username="alice", role="employee", department="sales")
+SUPPORT_MGR = AuthenticatedUser(
+    id="5", username="support_mgr", role="manager", department="support"
+)
 
 
 def test_seed_knowledge_base_is_idempotent_and_rbac_isolated() -> None:
@@ -86,6 +89,14 @@ def test_seed_knowledge_base_is_idempotent_and_rbac_isolated() -> None:
         assert "hr_leave_policy.md" in alice_sources
         assert "sales_enterprise_playbook.md" not in alice_sources
         assert "executive_q4_board_memo.md" not in alice_sources
+        assert "support_refund_sla_kb.md" not in alice_sources
+
+        support_sources = asyncio.run(
+            retrieve_sources(SUPPORT_MGR, "Platinum SLA refund escalation FinanceAgent TechAgent")
+        )
+        assert "support_refund_sla_kb.md" in support_sources
+        assert "sales_enterprise_playbook.md" not in support_sources
+        assert "executive_q4_board_memo.md" not in support_sources
     finally:
         mongo_svc.client.drop_database(db_name)
         if q_client.collection_exists(collection_name):

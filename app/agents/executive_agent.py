@@ -30,7 +30,7 @@ EXECUTIVE_AGENT_DESCRIPTION = (
 
 # Admin accounts are created through the REST API, never through chat.
 CHAT_ASSIGNABLE_ROLES = ("manager", "employee", "user")
-_FUTURE_COLLECTIONS = ("tickets", "expenses", "deals")
+_FUTURE_COLLECTIONS = ("deals",)
 _PUBLISH_INTENT = re.compile(r"\b(announce\w*|publish\w*)\b", re.IGNORECASE)
 
 
@@ -55,6 +55,8 @@ def build_executive_tools(context: AgentContext) -> list[FunctionTool]:
 
     def get_company_kpi_summary() -> str:
         users = settings.mongo_users_collection
+        tickets_by_status = counts_by(settings.mongo_tickets_collection, "status")
+        expenses_by_status = counts_by(settings.mongo_expenses_collection, "status")
         return to_json(
             {
                 "users_by_status": counts_by(users, "status"),
@@ -62,12 +64,16 @@ def build_executive_tools(context: AgentContext) -> list[FunctionTool]:
                 "leave_requests_by_status": counts_by(
                     settings.mongo_leave_requests_collection, "status"
                 ),
+                "tickets_by_status": tickets_by_status,
+                "expenses_by_status": expenses_by_status,
+                "tickets": sum(tickets_by_status.values()),
+                "expenses": sum(expenses_by_status.values()),
                 "agent_tasks_by_status": counts_by(settings.mongo_tasks_collection, "status"),
                 **{
                     name: services.mongo.collection(name).count_documents({})
                     for name in _FUTURE_COLLECTIONS
                 },
-                "note": "Ticket, expense and deal modules are not built yet.",
+                "note": "Deal module (Sales CRM) is not built yet.",
             }
         )
 

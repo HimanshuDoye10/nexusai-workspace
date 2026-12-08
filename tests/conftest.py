@@ -10,10 +10,12 @@ import pytest
 from app.core.config import Settings
 from app.core.security import AuthenticatedUser
 from app.services.auth_service import AuthService
+from app.services.finance_service import FinanceService
 from app.services.hr_service import HRService
 from app.services.mongo_service import MongoDataService
 from app.services.notification_service import NotificationService
 from app.services.task_service import TaskService
+from app.services.ticket_service import TicketService
 
 TODAY = date(2026, 12, 7)  # a Monday
 PASSWORD = "Password!123"
@@ -36,6 +38,8 @@ class CompanyEnv:
     notifications: NotificationService
     tasks: TaskService
     hr: HRService
+    tickets: TicketService
+    finance: FinanceService
     users: dict[str, AuthenticatedUser]
 
 
@@ -74,6 +78,8 @@ def company() -> Iterator[CompanyEnv]:
             notifications=notifications,
             tasks=TaskService(settings, mongo),
             hr=HRService(settings, mongo, notifications, today_provider=lambda: TODAY),
+            tickets=TicketService(settings, mongo, notifications),
+            finance=FinanceService(settings, mongo, notifications),
             users=users,
         )
     finally:

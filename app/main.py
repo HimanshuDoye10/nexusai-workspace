@@ -14,11 +14,13 @@ from app.api.routes import router
 from app.core.config import get_settings
 from app.services.audit_service import AuditService
 from app.services.auth_service import AuthService
+from app.services.finance_service import FinanceService
 from app.services.hr_service import HRService
 from app.services.llm_service import GeminiService
 from app.services.mongo_service import MongoDataService
 from app.services.notification_service import NotificationService
 from app.services.task_service import TaskService
+from app.services.ticket_service import TicketService
 from app.services.vector_store import QdrantVectorStoreService
 
 
@@ -47,6 +49,16 @@ async def lifespan(app: FastAPI):
         mongo_service=mongo_service,
         notification_service=notification_service,
     )
+    ticket_service = TicketService(
+        settings=settings,
+        mongo_service=mongo_service,
+        notification_service=notification_service,
+    )
+    finance_service = FinanceService(
+        settings=settings,
+        mongo_service=mongo_service,
+        notification_service=notification_service,
+    )
 
     chat_service = ChatService(
         settings=settings,
@@ -60,12 +72,16 @@ async def lifespan(app: FastAPI):
             notifications=notification_service,
             tasks=task_service,
             audit=AuditService(settings=settings, mongo_service=mongo_service),
+            tickets=ticket_service,
+            finance=finance_service,
         ),
     )
 
     app.state.settings = settings
     app.state.chat_service = chat_service
     app.state.hr_service = hr_service
+    app.state.ticket_service = ticket_service
+    app.state.finance_service = finance_service
     app.state.gemini_service = gemini_service
     app.state.mongo_service = mongo_service
     app.state.auth_service = auth_service

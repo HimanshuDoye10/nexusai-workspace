@@ -43,6 +43,8 @@ def build_services(company: CompanyEnv, vector: Any = None) -> AgentServices:
         notifications=company.notifications,
         tasks=company.tasks,
         audit=AuditService(company.settings, company.mongo),
+        tickets=company.tickets,
+        finance=company.finance,
     )
 
 

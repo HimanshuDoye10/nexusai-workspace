@@ -24,6 +24,8 @@ def test_settings_defaults_without_env_file() -> None:
     assert settings.embedding_dimensions == 3072
     assert settings.mongo_db_name == "rag_multi_agent"
     assert settings.mongo_users_collection == "users"
+    assert settings.mongo_tickets_collection == "tickets"
+    assert settings.mongo_expenses_collection == "expenses"
     assert settings.qdrant_collection_name == "rag_chunks"
     assert settings.is_gemini_configured is False
     assert settings.is_mongo_configured is False

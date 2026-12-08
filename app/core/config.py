@@ -41,6 +41,8 @@ class Settings(BaseSettings):
     mongo_notifications_collection: str = "notifications"
     mongo_tasks_collection: str = "agent_tasks"
     mongo_leave_requests_collection: str = "leave_requests"
+    mongo_tickets_collection: str = "tickets"
+    mongo_expenses_collection: str = "expenses"
 
     # Agents
     agent_max_iterations: int = 15

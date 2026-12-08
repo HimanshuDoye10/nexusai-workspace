@@ -8,10 +8,12 @@ from app.core.config import Settings
 from app.core.security import AuthenticatedUser
 from app.services.audit_service import AuditService
 from app.services.auth_service import AuthService
+from app.services.finance_service import FinanceService
 from app.services.hr_service import HRService
 from app.services.mongo_service import MongoDataService
 from app.services.notification_service import NotificationService
 from app.services.task_service import TaskService
+from app.services.ticket_service import TicketService
 from app.services.vector_store import QdrantVectorStoreService
 
 
@@ -27,6 +29,8 @@ class AgentServices:
     notifications: NotificationService
     tasks: TaskService
     audit: AuditService
+    tickets: TicketService | None = None
+    finance: FinanceService | None = None
 
 
 @dataclass

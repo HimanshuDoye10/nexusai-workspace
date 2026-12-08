@@ -16,11 +16,13 @@ from app.core.config import Settings, get_settings
 from app.main import create_app
 from app.services.audit_service import AuditService
 from app.services.auth_service import AuthService
+from app.services.finance_service import FinanceService
 from app.services.hr_service import HRService
 from app.services.llm_service import GeminiService
 from app.services.mongo_service import MongoDataService
 from app.services.notification_service import NotificationService
 from app.services.task_service import TaskService
+from app.services.ticket_service import TicketService
 from app.services.vector_store import QdrantVectorStoreService
 from scripts.seed_knowledge_base import seed_knowledge_base
 from tests.conftest import PASSWORD, TODAY
@@ -48,13 +50,15 @@ def test_live_leave_workflow_through_chat() -> None:
     vector = QdrantVectorStoreService(settings, gemini)
     notifications = NotificationService(settings, mongo)
     hr = HRService(settings, mongo, notifications, today_provider=today)
+    tickets = TicketService(settings, mongo, notifications)
+    finance = FinanceService(settings, mongo, notifications)
     chat_service = ChatService(
         settings,
         lambda: gemini.llm,
         AgentServices(
             settings=settings, mongo=mongo, vector=vector, auth=auth, hr=hr,
             notifications=notifications, tasks=TaskService(settings, mongo),
-            audit=AuditService(settings, mongo),
+            audit=AuditService(settings, mongo), tickets=tickets, finance=finance,
         ),
         today_provider=today,
     )
