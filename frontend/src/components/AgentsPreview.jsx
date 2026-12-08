@@ -1,4 +1,4 @@
-import { ArrowUpRight, Bot, Crown, Lock, Sparkles } from 'lucide-react';
+import { ArrowUpRight, Bot, Crown, Lock } from 'lucide-react';
 import { DEPARTMENT_DIRECTORY } from '../constants/org';
 
 export default function AgentsPreview({ user, isAdmin, onNavigate }) {
@@ -8,7 +8,7 @@ export default function AgentsPreview({ user, isAdmin, onNavigate }) {
         <div className="card-header">
           <div>
             <h3 className="section-title">
-              <Sparkles size={16} /> Enterprise Multi-Agent Directory
+              Enterprise Multi-Agent Directory
             </h3>
             <p className="muted">
               SupervisorAgent orchestrates HRAgent (Day 3), TechAgent, FinanceAgent, SupportAgent

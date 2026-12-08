@@ -7,7 +7,6 @@ import {
   LogOut,
   MessageSquare,
   ShieldCheck,
-  Sparkles,
   Ticket,
   UserCircle2,
   Wallet,
@@ -53,9 +52,6 @@ export default function Sidebar({
   return (
     <aside className="sidebar">
       <div className="sidebar-brand">
-        <div className="logo-mark">
-          <Sparkles size={17} />
-        </div>
         <div>
           <div className="logo-title">NexusAI</div>
           <div className="logo-tag">Company Portal</div>
@@ -68,6 +64,7 @@ export default function Sidebar({
           <button
             key={id}
             type="button"
+            data-area={id}
             className={`nav-item ${activeView === id ? 'active' : ''}`}
             onClick={() => onNavigate(id)}
           >

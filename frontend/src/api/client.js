@@ -10,18 +10,6 @@ export class ApiError extends Error {
   }
 }
 
-let traceListener = null;
-
-export function setApiTraceListener(listener) {
-  traceListener = listener;
-}
-
-function emitTrace(entry) {
-  if (typeof traceListener === 'function') {
-    traceListener(entry);
-  }
-}
-
 export async function apiRequest(path, options = {}) {
   const {
     method = 'GET',
@@ -49,30 +37,17 @@ export async function apiRequest(path, options = {}) {
   }
 
   const url = `${API_BASE_URL}${path}`;
-  const startedAt = performance.now();
 
   let response;
   try {
     response = await fetch(url, { method, headers, body });
-  } catch (err) {
-    const durationMs = Math.round(performance.now() - startedAt);
-    emitTrace({
-      id: `${Date.now()}-${Math.random().toString(16).slice(2, 6)}`,
-      method,
-      path,
-      status: 0,
-      durationMs,
-      ok: false,
-      response: { error: `Network error calling ${url}: ${err.message}` },
-      timestamp: new Date().toLocaleTimeString(),
-    });
+  } catch {
     throw new ApiError(
       `Cannot reach FastAPI backend at ${API_BASE_URL}. Make sure uvicorn is running.`,
       0,
     );
   }
 
-  const durationMs = Math.round(performance.now() - startedAt);
   const text = await response.text();
   let data = null;
   try {
@@ -80,17 +55,6 @@ export async function apiRequest(path, options = {}) {
   } catch {
     data = { raw: text };
   }
-
-  emitTrace({
-    id: `${Date.now()}-${Math.random().toString(16).slice(2, 6)}`,
-    method,
-    path,
-    status: response.status,
-    durationMs,
-    ok: response.ok,
-    response: data,
-    timestamp: new Date().toLocaleTimeString(),
-  });
 
   if (!response.ok) {
     const detail =

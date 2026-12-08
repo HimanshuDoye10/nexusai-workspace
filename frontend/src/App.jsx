@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { authApi } from './api/authApi';
-import { setApiTraceListener } from './api/client';
 import { workspaceApi } from './api/workspaceApi';
 import AdminPanel from './components/AdminPanel';
 import AgentsPreview from './components/AgentsPreview';
-import ApiTraceDrawer from './components/ApiTraceDrawer';
 import AuthGate from './components/AuthGate';
 import ChatPanel from './components/ChatPanel';
 import DashboardOverview from './components/DashboardOverview';
@@ -32,15 +30,6 @@ export default function App() {
   const [activeView, setActiveView] = useState('overview');
   const [pendingCount, setPendingCount] = useState(0);
   const [unreadCount, setUnreadCount] = useState(0);
-  const [inspectorOpen, setInspectorOpen] = useState(false);
-  const [traces, setTraces] = useState([]);
-
-  useEffect(() => {
-    setApiTraceListener((entry) => {
-      setTraces((prev) => [entry, ...prev].slice(0, 20));
-    });
-    return () => setApiTraceListener(null);
-  }, []);
 
   const refreshHealth = useCallback(async () => {
     setHealthLoading(true);
@@ -212,23 +201,17 @@ export default function App() {
         onLogout={handleLogout}
       />
 
-      <div className="portal-main">
-        <TopBar
-          activeView={activeView}
-          health={health}
-          healthLoading={healthLoading}
-          onRefreshHealth={refreshHealth}
-          inspectorOpen={inspectorOpen}
-          traceCount={traces.length}
-          onToggleInspector={() => setInspectorOpen((prev) => !prev)}
-        />
+      <div className="portal-main" data-area={activeView}>
+        <TopBar activeView={activeView} />
 
-        <main className="portal-content">
+        <main className="portal-content" key={activeView}>
           {activeView === 'overview' && (
             <DashboardOverview
+              token={token}
               user={user}
               isAdmin={isAdmin}
               pendingCount={pendingCount}
+              unreadCount={unreadCount}
               onNavigate={setActiveView}
             />
           )}
@@ -287,13 +270,6 @@ export default function App() {
           )}
         </main>
       </div>
-
-      <ApiTraceDrawer
-        open={inspectorOpen}
-        traces={traces}
-        onClear={() => setTraces([])}
-        onClose={() => setInspectorOpen(false)}
-      />
     </div>
   );
 }

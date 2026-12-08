@@ -8,10 +8,10 @@ import {
   Lock,
   RefreshCw,
   ShieldCheck,
-  Sparkles,
   UserPlus,
 } from 'lucide-react';
 import { authApi } from '../api/authApi';
+import ThemeToggle from './ThemeToggle';
 import { ALL_DEPARTMENTS, DEPARTMENT_DIRECTORY, formatDepartmentName } from '../constants/org';
 
 const TABS = [
@@ -136,9 +136,6 @@ export default function AuthGate({
       <aside className="auth-showcase">
         <div className="showcase-top">
           <div className="portal-logo">
-            <div className="logo-mark">
-              <Sparkles size={18} />
-            </div>
             <div>
               <span className="logo-title">NexusAI Workspace</span>
               <span className="logo-tag">Enterprise Portal</span>
@@ -202,6 +199,7 @@ export default function AuthGate({
       </aside>
 
       <main className="auth-panel-wrap">
+        <ThemeToggle />
         <div className="auth-panel">
           <div className="auth-panel-head">
             <h1>

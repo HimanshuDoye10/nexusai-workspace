@@ -6,7 +6,6 @@ import {
   FileUp,
   RefreshCw,
   Search,
-  Sparkles,
   UploadCloud,
 } from 'lucide-react';
 import { workspaceApi } from '../api/workspaceApi';
@@ -285,7 +284,7 @@ export default function KnowledgePanel({ token, user, isAdmin }) {
           <div className="card-header">
             <div>
               <h3 className="section-title">
-                <Sparkles size={16} /> Semantic Knowledge Search
+                Semantic Knowledge Search
               </h3>
               <p className="muted">
                 Filtered live in Qdrant for <strong>{user.role}</strong> ({formatDepartmentName(user.department)})

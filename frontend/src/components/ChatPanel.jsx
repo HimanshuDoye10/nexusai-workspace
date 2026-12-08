@@ -1,15 +1,19 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowUp,
+  ArrowUpRight,
   Bell,
   BookOpen,
   Bot,
+  Check,
+  Copy,
   Crown,
   Lock,
-  MessageSquare,
-  Send,
+  Network,
   Shield,
-  Sparkles,
   Trash2,
+  Wallet,
+  LifeBuoy,
   Zap,
 } from 'lucide-react';
 import { agentApi } from '../api/agentApi';
@@ -30,22 +34,27 @@ function buildQuickPrompts(user, isAdmin) {
   const endDay = addDaysIso(3);
   const prompts = [
     {
+      agent: 'hr',
       label: 'Check leave policy & balance',
       text: 'What is our casual and sick leave policy, and how many leave days do I have available?',
     },
     {
+      agent: 'hr',
       label: 'Request 3 days leave',
       text: `I need 3 days casual leave from ${tomorrow} to ${endDay} for personal travel.`,
     },
     {
+      agent: 'tech',
       label: 'Open IT ticket',
       text: 'Please create a P2 IT ticket for VPN client certificate renewal on my laptop.',
     },
     {
+      agent: 'finance',
       label: 'Submit expense claim',
       text: 'Submit a $245.50 travel expense claim in USD for client onsite flight.',
     },
     {
+      agent: 'support',
       label: 'Report support bug + refund',
       text: 'Create a P1 customer support ticket for Globex 502 PDF crash and escalate the bug to TechAgent and $499 duplicate charge refund to FinanceAgent.',
     },
@@ -53,6 +62,7 @@ function buildQuickPrompts(user, isAdmin) {
 
   if (isAdmin || user.role === 'manager') {
     prompts.push({
+      agent: 'finance',
       label: 'Check department budget',
       text: `Check the remaining budget for the ${user.department || 'sales'} department.`,
     });
@@ -60,12 +70,78 @@ function buildQuickPrompts(user, isAdmin) {
 
   if (isAdmin) {
     prompts.push({
+      agent: 'exec',
       label: 'Company KPIs & onboarding',
       text: 'Give me a company KPI summary across tickets, expenses, and pending onboarding approvals.',
     });
   }
 
   return prompts;
+}
+
+function buildAgents(user, isAdmin) {
+  const manages = (dept) => user.role === 'manager' && user.department === dept;
+  const isManager = user.role === 'manager';
+  return [
+    { id: 'all', name: 'Supervisor', icon: Network, scope: 'Routes to any agent' },
+    {
+      id: 'hr',
+      name: 'HR',
+      icon: Shield,
+      scope: isAdmin || manages('hr') ? 'Full HR' : isManager ? 'Self + team approvals' : 'Self-service',
+    },
+    {
+      id: 'tech',
+      name: 'Tech',
+      icon: Bot,
+      scope: isAdmin || manages('technology') ? 'Full IT / onboarding' : 'IT & incidents',
+    },
+    {
+      id: 'finance',
+      name: 'Finance',
+      icon: Wallet,
+      scope: isAdmin
+        ? 'All + over $2,500'
+        : manages('finance')
+          ? 'Approvals up to $2,500'
+          : isManager
+            ? 'Claims + budget'
+            : 'Expense claims',
+    },
+    {
+      id: 'support',
+      name: 'Support',
+      icon: LifeBuoy,
+      scope: isAdmin || manages('support') ? 'Full support queue' : 'Tickets & escalations',
+    },
+    {
+      id: 'exec',
+      name: 'Executive',
+      icon: isAdmin ? Crown : Lock,
+      scope: isAdmin ? 'Active' : 'CEO / CTO only',
+      locked: !isAdmin,
+    },
+  ];
+}
+
+function CopyButton({ text }) {
+  const [copied, setCopied] = useState(false);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      return;
+    }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  }
+
+  return (
+    <button type="button" className="icon-btn chat-copy" onClick={copy} aria-label="Copy reply">
+      {copied ? <Check size={14} /> : <Copy size={14} />}
+    </button>
+  );
 }
 
 export default function ChatPanel({
@@ -78,10 +154,28 @@ export default function ChatPanel({
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState(null);
+  const [agentId, setAgentId] = useState('all');
   const inputRef = useRef(null);
+  const threadRef = useRef(null);
 
   const quickPrompts = useMemo(() => buildQuickPrompts(user, isAdmin), [user, isAdmin]);
-  const isHrManager = user.role === 'manager' && user.department === 'hr';
+  const agents = buildAgents(user, isAdmin);
+  const visiblePrompts =
+    agentId === 'all' ? quickPrompts : quickPrompts.filter((p) => p.agent === agentId);
+  const iconFor = (id) => agents.find((a) => a.id === id)?.icon || Bot;
+
+  useEffect(() => {
+    const thread = threadRef.current;
+    if (thread && (messages.length || sending)) thread.scrollTo({ top: thread.scrollHeight, behavior: 'smooth' });
+  }, [messages, sending]);
+
+  // Grow the composer with its content, including text filled in from a prompt.
+  useEffect(() => {
+    const box = inputRef.current;
+    if (!box) return;
+    box.style.height = 'auto';
+    box.style.height = `${Math.min(box.scrollHeight, 160)}px`;
+  }, [input]);
 
   function handleSelectPrompt(promptText) {
     setInput(promptText);
@@ -148,18 +242,34 @@ export default function ChatPanel({
   }
 
   return (
-    <div className="stack-lg">
-      <section className="card chat-roster-bar">
-        <div className="chat-roster-head">
-          <div>
-            <h3 className="section-title">
-              <Sparkles size={16} /> Active Agent Workflow (POST /query)
-            </h3>
-            <p className="muted">
-              Scoped to <strong>{user.username}</strong> ({user.role} ·{' '}
-              {formatDepartmentName(user.department)})
-            </p>
-          </div>
+    <div className="chat-page">
+      <div className="agent-dock" aria-label="Agents">
+        {agents.map(({ id, name, icon: Icon, scope, locked }) => (
+          <button
+            key={id}
+            type="button"
+            className={`agent-card ${agentId === id ? 'active' : ''}`}
+            aria-pressed={agentId === id}
+            disabled={locked}
+            onClick={() => setAgentId(id)}
+          >
+            <span className="agent-orb">
+              <Icon size={16} />
+            </span>
+            <span className="agent-card-text">
+              <strong>{name}</strong>
+              <small>{scope}</small>
+            </span>
+          </button>
+        ))}
+      </div>
+
+      <section className="card chat-shell">
+        <div className="chat-head">
+          <span className="chat-scope">
+            <span className="live-dot" />
+            {user.username} · {user.role} · {formatDepartmentName(user.department)}
+          </span>
           {messages.length > 0 ? (
             <button
               type="button"
@@ -167,83 +277,41 @@ export default function ChatPanel({
               onClick={handleClearChat}
               disabled={sending}
             >
-              <Trash2 size={14} /> Clear Thread
+              <Trash2 size={14} /> Clear
             </button>
           ) : null}
         </div>
 
-        <div className="agent-roster-pills">
-          <span className="agent-pill">
-            <Bot size={13} /> SupervisorAgent · Router
-          </span>
-          <span className="agent-pill">
-            <Shield size={13} /> HRAgent ·{' '}
-            {isAdmin || isHrManager
-              ? 'Full HR'
-              : user.role === 'manager'
-                ? 'Self + Team Approvals'
-                : 'Self-Service'}
-          </span>
-          <span className="agent-pill">
-            <Bot size={13} /> TechAgent ·{' '}
-            {isAdmin || (user.role === 'manager' && user.department === 'technology')
-              ? 'Full IT / Onboarding'
-              : 'IT & Incidents'}
-          </span>
-          <span className="agent-pill">
-            <Bot size={13} /> FinanceAgent ·{' '}
-            {isAdmin || (user.role === 'manager' && user.department === 'finance')
-              ? isAdmin
-                ? 'All + >$2,500'
-                : 'Approvals ≤$2,500'
-              : user.role === 'manager'
-                ? 'Claims + Budget'
-                : 'Expense Claims'}
-          </span>
-          <span className="agent-pill">
-            <Bot size={13} /> SupportAgent ·{' '}
-            {isAdmin || (user.role === 'manager' && user.department === 'support')
-              ? 'Full Support Queue'
-              : 'Tickets & Escalations'}
-          </span>
-          {isAdmin ? (
-            <span className="agent-pill agent-pill-exec">
-              <Crown size={13} /> ExecutiveAdminAgent · Active
-            </span>
-          ) : (
-            <span className="access-tag access-limited">
-              <Lock size={11} /> ExecutiveAdminAgent (CEO/CTO Only)
-            </span>
-          )}
-        </div>
-      </section>
-
-      <section className="card chat-shell">
-        <div className="chat-prompts-row">
-          <span className="muted chat-prompts-label">Try a prompt:</span>
-          {quickPrompts.map((p) => (
-            <button
-              key={p.label}
-              type="button"
-              className="prompt-chip"
-              onClick={() => handleSelectPrompt(p.text)}
-              disabled={sending}
-            >
-              {p.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="chat-thread">
-          {messages.length === 0 ? (
-            <div className="empty-state chat-empty">
-              <MessageSquare size={26} className="muted" />
-              <strong>Ask the Multi-Agent Assistant</strong>
-              <p className="muted">
-                Request leave, inspect policy rules, check balances, or run role-authorized manager
-                and executive workflows. Consequential actions require naming target IDs (e.g.
-                <code> LR-0001</code>) directly in your message.
-              </p>
+        <div className="chat-thread" ref={threadRef} aria-live="polite">
+          {messages.length === 0 && !sending ? (
+            <div className="chat-hero">
+              <div className="hero-orb" aria-hidden="true">
+                <span />
+                <span />
+                <span />
+              </div>
+              <h2>How can I help, {user.full_name?.split(' ')[0] || user.username}?</h2>
+              <p className="muted">Pick a starting point or type your own request.</p>
+              <div className="prompt-grid">
+                {visiblePrompts.map((p) => {
+                  const Icon = iconFor(p.agent);
+                  return (
+                    <button
+                      key={p.label}
+                      type="button"
+                      className="prompt-card"
+                      onClick={() => handleSelectPrompt(p.text)}
+                    >
+                      <span className="prompt-card-top">
+                        <Icon size={16} />
+                        <ArrowUpRight size={15} className="prompt-arrow" />
+                      </span>
+                      <strong>{p.label}</strong>
+                      <small>{p.text}</small>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           ) : (
             messages.map((msg) => (
@@ -251,6 +319,11 @@ export default function ChatPanel({
                 key={msg.id}
                 className={`chat-bubble-row ${msg.role === 'user' ? 'chat-row-user' : 'chat-row-bot'}`}
               >
+                {msg.role === 'user' ? null : (
+                  <span className="agent-orb chat-avatar" aria-hidden="true">
+                    <Network size={15} />
+                  </span>
+                )}
                 <article
                   className={`chat-bubble ${msg.role === 'user' ? 'chat-user' : 'chat-bot'}`}
                 >
@@ -265,6 +338,7 @@ export default function ChatPanel({
                         ))}
                       </div>
                     ) : null}
+                    {msg.role === 'user' ? null : <CopyButton text={msg.content} />}
                   </div>
 
                   {msg.role === 'user' ? (
@@ -332,9 +406,16 @@ export default function ChatPanel({
           )}
           {sending ? (
             <div className="chat-bubble-row chat-row-bot">
+              <span className="agent-orb chat-avatar thinking" aria-hidden="true">
+                <Network size={15} />
+              </span>
               <div className="chat-bubble chat-bot chat-thinking">
-                <Bot size={15} className="spin" />
-                <span>SupervisorAgent is orchestrating tool calls...</span>
+                <span className="typing-dots" aria-hidden="true">
+                  <i />
+                  <i />
+                  <i />
+                </span>
+                <span>Supervisor is working on it…</span>
               </div>
             </div>
           ) : null}
@@ -342,10 +423,26 @@ export default function ChatPanel({
 
         {error ? <div className="alert alert-error">{error}</div> : null}
 
+        {messages.length > 0 ? (
+          <div className="chat-prompts-row">
+            {visiblePrompts.map((p) => (
+              <button
+                key={p.label}
+                type="button"
+                className="prompt-chip"
+                onClick={() => handleSelectPrompt(p.text)}
+                disabled={sending}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+        ) : null}
+
         <form className="chat-composer" onSubmit={handleSend}>
           <textarea
             ref={inputRef}
-            rows={2}
+            rows={1}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => {
@@ -354,18 +451,23 @@ export default function ChatPanel({
                 handleSend(e);
               }
             }}
-            placeholder="Message NexusAI agents (Enter to send, Shift+Enter for new line)..."
+            placeholder="Message NexusAI…"
+            aria-label="Message"
             disabled={sending}
           />
           <button
             type="submit"
-            className="btn btn-primary"
+            className="send-btn"
             disabled={sending || !input.trim()}
+            aria-label="Send message"
           >
-            <Send size={15} />
-            {sending ? 'Running...' : 'Send'}
+            <ArrowUp size={18} />
           </button>
         </form>
+        <p className="chat-hint">
+          Enter to send · Shift+Enter for a new line · To approve or change a record, name its ID
+          (e.g. LR-0001)
+        </p>
       </section>
     </div>
   );
