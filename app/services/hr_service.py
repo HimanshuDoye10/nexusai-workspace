@@ -18,6 +18,7 @@ LEAVE_TYPES: tuple[str, ...] = ("casual", "sick", "earned")
 LEAVE_STATUSES: tuple[str, ...] = ("pending", "approved", "rejected")
 HR_SIGNOFF_THRESHOLD_DAYS = 5
 SICK_BACKDATE_DAYS = 7
+PLANNED_LEAVE_TYPES: tuple[str, ...] = ("casual", "earned")
 # Planned leave longer than HR_SIGNOFF_THRESHOLD_DAYS must be requested this far ahead.
 EXTENDED_LEAVE_NOTICE_DAYS = 14
 
@@ -93,6 +94,39 @@ class HRService:
 
     def has_direct_reports(self, username: str) -> bool:
         return bool(self._direct_reports(username))
+
+    # ---------- leave arithmetic ----------
+
+    def _stretch(
+        self, username: str, start: date, end: date, leave_types: tuple[str, ...]
+    ) -> tuple[date, int, list[str]]:
+        """Join start..end with pending or approved leave that touches it, with no day between.
+
+        Returns the first day of the run, its length, and the codes of the other requests in it,
+        so that splitting one absence into several requests changes nothing.
+        """
+        requests = list(
+            self._leaves().find(
+                {
+                    "username": username,
+                    "status": {"$in": ["pending", "approved"]},
+                    "leave_type": {"$in": list(leave_types)},
+                }
+            )
+        )
+        # Live requests never overlap, so each day starts or ends at most one of them.
+        ending_on = {r["end_date"]: r for r in requests}
+        starting_on = {r["start_date"]: r for r in requests}
+        one_day = timedelta(days=1)
+        first, last = start, end
+        codes: list[str] = []
+        while neighbour := ending_on.get((first - one_day).isoformat()):
+            first = date.fromisoformat(neighbour["start_date"])
+            codes.insert(0, neighbour["request_code"])
+        while neighbour := starting_on.get((last + one_day).isoformat()):
+            last = date.fromisoformat(neighbour["end_date"])
+            codes.append(neighbour["request_code"])
+        return first, (last - first).days + 1, codes
 
     # ---------- reads ----------
 
@@ -192,15 +226,6 @@ class HRService:
             raise ValueError("Casual and earned leave must be requested at least one day in advance.")
 
         days = (end_date - start_date).days + 1
-        if (
-            kind != "sick"
-            and days > HR_SIGNOFF_THRESHOLD_DAYS
-            and start_date < today + timedelta(days=EXTENDED_LEAVE_NOTICE_DAYS)
-        ):
-            raise ValueError(
-                f"Leave over {HR_SIGNOFF_THRESHOLD_DAYS} days must be requested at least "
-                f"{EXTENDED_LEAVE_NOTICE_DAYS} days in advance."
-            )
         start_iso, end_iso = start_date.isoformat(), end_date.isoformat()
 
         with self._balance_lock:
@@ -219,6 +244,8 @@ class HRService:
                     f"This request overlaps {clash['request_code']} ({clash['status']}, "
                     f"{clash['start_date']} to {clash['end_date']})."
                 )
+            if kind in PLANNED_LEAVE_TYPES:
+                self._require_notice(user_doc["username"], start_date, end_date, today)
             available = self.get_balance(user_doc["username"])["available"][kind]
             if days > available:
                 raise ValueError(
@@ -249,6 +276,20 @@ class HRService:
         result["notifications"] = self._notify_submission(result)
         return result
 
+    def _require_notice(self, username: str, start: date, end: date, today: date) -> None:
+        first, total, codes = self._stretch(username, start, end, PLANNED_LEAVE_TYPES)
+        if total <= HR_SIGNOFF_THRESHOLD_DAYS:
+            return
+        if first >= today + timedelta(days=EXTENDED_LEAVE_NOTICE_DAYS):
+            return
+        joined = (
+            f"Together with {', '.join(codes)} this is {total} days in a row. " if codes else ""
+        )
+        raise ValueError(
+            f"{joined}Leave over {HR_SIGNOFF_THRESHOLD_DAYS} days must be requested at least "
+            f"{EXTENDED_LEAVE_NOTICE_DAYS} days in advance."
+        )
+
     def _notify_submission(self, request: dict[str, Any]) -> list[dict[str, Any]]:
         code = request["request_code"]
         title = f"Leave request {code} awaiting approval"
@@ -257,7 +298,15 @@ class HRService:
             f"leave from {request['start_date']} to {request['end_date']}. "
             f"Reason: {request['reason']}"
         )
-        if request["days"] > HR_SIGNOFF_THRESHOLD_DAYS:
+        _, total, codes = self._stretch(
+            request["username"],
+            date.fromisoformat(request["start_date"]),
+            date.fromisoformat(request["end_date"]),
+            LEAVE_TYPES,
+        )
+        if total > HR_SIGNOFF_THRESHOLD_DAYS:
+            if codes:
+                message += f" With {', '.join(codes)} this is {total} days in a row."
             message += " HR Manager sign-off is required."
         ref = {
             "ref_collection": self._settings.mongo_leave_requests_collection,
@@ -296,9 +345,20 @@ class HRService:
                 raise PermissionError(
                     "Only the reporting manager, the HR Manager, or an Admin can decide this request."
                 )
-            if doc["days"] > HR_SIGNOFF_THRESHOLD_DAYS:
+            _, total, codes = self._stretch(
+                doc["username"],
+                date.fromisoformat(doc["start_date"]),
+                date.fromisoformat(doc["end_date"]),
+                LEAVE_TYPES,
+            )
+            if total > HR_SIGNOFF_THRESHOLD_DAYS:
+                joined = (
+                    f"With {', '.join(codes)}, {code} is part of {total} days in a row. "
+                    if codes
+                    else ""
+                )
                 raise PermissionError(
-                    f"Leave over {HR_SIGNOFF_THRESHOLD_DAYS} days needs HR Manager "
+                    f"{joined}Leave over {HR_SIGNOFF_THRESHOLD_DAYS} days needs HR Manager "
                     "(or CEO/CTO) sign-off."
                 )
 

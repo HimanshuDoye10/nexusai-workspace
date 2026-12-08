@@ -68,7 +68,8 @@ SEED_DOCUMENTS: list[dict[str, Any]] = [
             "may be filed on the day or up to 7 days afterwards. Leave is counted in calendar days, "
             "including both the start and end date.\n"
             "Casual or earned leave over 5 days must be requested at least 14 calendar days in advance. "
-            "Sick leave is exempt from this notice period."
+            "Sick leave is exempt from this notice period.\n"
+            "Requests with no day between them count as one stretch of leave for these 5-day limits."
         ),
     },
     {

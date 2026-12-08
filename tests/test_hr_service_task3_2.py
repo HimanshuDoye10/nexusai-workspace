@@ -255,3 +255,85 @@ def test_five_days_of_leave_needs_only_one_days_notice(company: CompanyEnv) -> N
 def test_long_sick_leave_needs_no_advance_notice(company: CompanyEnv) -> None:
     request = submit(company, leave_type="sick", start=d(7), end=d(12), reason="Surgery")
     assert request["days"] == 6
+
+
+# ---------- back-to-back requests count as one stretch of leave ----------
+
+
+@pytest.mark.parametrize("second_type", ["casual", "earned"])
+def test_back_to_back_requests_cannot_avoid_the_notice_period(
+    company: CompanyEnv, second_type: str
+) -> None:
+    submit(company, start=d(8), end=d(12))  # 5 days: short notice is fine on its own
+    with pytest.raises(ValueError, match="LR-0001.*7 days in a row.*at least 14 days in advance"):
+        submit(company, leave_type=second_type, start=d(13), end=d(14))
+    assert len(company.hr.list_leave_requests(company.users["ceo"])) == 1
+
+
+def test_booking_in_front_of_existing_leave_is_caught_too(company: CompanyEnv) -> None:
+    submit(company, start=d(13), end=d(17))
+    with pytest.raises(ValueError, match="at least 14 days in advance"):
+        submit(company, start=d(8), end=d(12))
+
+
+def test_a_chain_of_short_requests_is_added_up(company: CompanyEnv) -> None:
+    submit(company, start=d(8), end=d(9))
+    submit(company, start=d(10), end=d(11))
+    with pytest.raises(ValueError, match="LR-0001, LR-0002.*6 days in a row"):
+        submit(company, start=d(12), end=d(13))
+
+
+def test_a_day_between_requests_keeps_them_separate(company: CompanyEnv) -> None:
+    submit(company, start=d(8), end=d(12))
+    assert submit(company, start=d(14), end=d(18))["status"] == "pending"
+
+
+def test_rejected_leave_does_not_extend_a_stretch(company: CompanyEnv) -> None:
+    code = submit(company, start=d(8), end=d(12))["request_code"]
+    company.hr.decide_leave(company.users["sales_mgr"], code, "reject")
+    assert submit(company, start=d(13), end=d(17))["status"] == "pending"
+
+
+def test_simultaneous_adjoining_requests_cannot_both_pass(company: CompanyEnv) -> None:
+    def attempt(start_day: int) -> bool:
+        try:
+            submit(company, start=d(start_day), end=d(start_day + 2))
+            return True
+        except ValueError:
+            return False
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        outcomes = list(pool.map(attempt, [8, 11]))
+
+    assert sum(outcomes) == 1
+
+
+def test_back_to_back_requests_both_need_hr_sign_off(company: CompanyEnv) -> None:
+    first = submit(company, start=d(21), end=d(25))
+    second = submit(company, start=d(26), end=d(28))
+
+    assert all("sign-off is required" in n["message"] for n in second["notifications"])
+    for request in (first, second):
+        with pytest.raises(PermissionError, match="8 days in a row.*HR Manager"):
+            company.hr.decide_leave(company.users["sales_mgr"], request["request_code"], "approve")
+        decided = company.hr.decide_leave(
+            company.users["hr_mgr"], request["request_code"], "approve"
+        )
+        assert decided["status"] == "approved"
+
+
+def test_extending_already_approved_leave_needs_hr_sign_off(company: CompanyEnv) -> None:
+    first = submit(company, start=d(21), end=d(25))["request_code"]
+    company.hr.decide_leave(company.users["sales_mgr"], first, "approve")
+    second = submit(company, start=d(26), end=d(26))["request_code"]
+
+    with pytest.raises(PermissionError, match="HR Manager"):
+        company.hr.decide_leave(company.users["sales_mgr"], second, "approve")
+
+
+def test_sick_days_count_for_sign_off_but_not_for_notice(company: CompanyEnv) -> None:
+    submit(company, leave_type="sick", start=d(7), end=d(11), reason="Flu")
+    casual = submit(company, start=d(12), end=d(13))  # accepted without 14 days' notice
+
+    with pytest.raises(PermissionError, match="HR Manager"):
+        company.hr.decide_leave(company.users["sales_mgr"], casual["request_code"], "approve")

@@ -39,6 +39,7 @@ Domain    HRService, NotificationService, TaskService, AuthService, AuditService
 | D11 | Chat decisions require the exact `LR-` code or username in the user's own message; announcements require "announce" or "publish". This stops text inside a retrieved document from triggering them. |
 | D12 | Chat onboarding approval works on pending accounts only and cannot grant `ceo`/`cto`. |
 | D13 | `casual` and `earned` leave over 5 days must start at least 14 calendar days ahead. `sick` is exempt. |
+| D14 | Pending or approved requests with no day between them count as one stretch. The notice rule (D13) adds up `casual` and `earned`; HR sign-off (D7) adds up every type. |
 
 ## Global constraints
 
