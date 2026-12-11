@@ -8,12 +8,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.agents.context import AgentServices
 from app.agents.orchestrator import ChatService
 from app.api.auth_routes import auth_router
+from app.api.candidate_routes import candidate_router
 from app.api.chat_routes import chat_router
 from app.api.department_routes import department_router
 from app.api.routes import router
 from app.core.config import get_settings
 from app.services.audit_service import AuditService
 from app.services.auth_service import AuthService
+from app.services.candidate_service import CandidateService
 from app.services.finance_service import FinanceService
 from app.services.hr_service import HRService
 from app.services.llm_service import GeminiService
@@ -60,6 +62,13 @@ async def lifespan(app: FastAPI):
         notification_service=notification_service,
     )
 
+    # Resume extraction shares the search helper model (GEMINI_SEARCH_MODEL) when set.
+    candidate_service = CandidateService(
+        settings=settings,
+        mongo_service=mongo_service,
+        llm_provider=lambda: gemini_service.search_llm,
+    )
+
     chat_service = ChatService(
         settings=settings,
         llm_provider=lambda: gemini_service.llm,
@@ -74,6 +83,7 @@ async def lifespan(app: FastAPI):
             audit=AuditService(settings=settings, mongo_service=mongo_service),
             tickets=ticket_service,
             finance=finance_service,
+            candidates=candidate_service,
         ),
     )
 
@@ -88,8 +98,19 @@ async def lifespan(app: FastAPI):
     app.state.vector_service = vector_service
     app.state.notification_service = notification_service
     app.state.task_service = task_service
+    app.state.candidate_service = candidate_service
+
+    # Carry on with resumes queued before a restart.
+    if settings.is_mongo_configured and settings.is_gemini_configured:
+        try:
+            if candidate_service.has_queued_work():
+                candidate_service.start_worker()
+        except Exception:  # noqa: BLE001 - startup must not fail if MongoDB is down
+            pass
 
     yield
+
+    await candidate_service.stop_worker()
 
     mongo_service.close()
     await vector_service.aclose()
@@ -122,6 +143,8 @@ def create_app() -> FastAPI:
     application.include_router(router)
     application.include_router(department_router, prefix="/api/v1")
     application.include_router(department_router)
+    application.include_router(candidate_router, prefix="/api/v1")
+    application.include_router(candidate_router)
     application.include_router(chat_router, prefix="/api/v1")
     application.include_router(chat_router)
     return application

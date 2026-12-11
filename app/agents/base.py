@@ -125,7 +125,7 @@ def make_kb_search_tool(
     """Knowledge-base search that can never exceed the user's own access."""
 
     async def search(query: str) -> str:
-        nodes = await context.services.vector.retrieve(
+        nodes, _plan = await context.services.vector.search(
             query=query,
             top_k=context.services.settings.similarity_top_k,
             filters=build_search_filters(context.user, department_hint),

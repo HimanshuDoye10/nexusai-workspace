@@ -216,8 +216,8 @@ def seed_knowledge_base(
 
         if reset:
             docs_col.delete_many({})
-            if q_client.collection_exists(cfg.qdrant_collection_name):
-                q_client.delete_collection(cfg.qdrant_collection_name)
+            if q_client.collection_exists(cfg.active_qdrant_collection):
+                q_client.delete_collection(cfg.active_qdrant_collection)
 
         inserted = 0
         skipped = 0
@@ -239,7 +239,7 @@ def seed_knowledge_base(
                 continue
             if seeded_copies:
                 _remove_seeded_copies(
-                    docs_col, q_client, cfg.qdrant_collection_name, item["source"]
+                    docs_col, q_client, cfg.active_qdrant_collection, item["source"]
                 )
 
             _, chunks = vector_service.ingest_text(

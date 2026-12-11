@@ -1,18 +1,39 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Bell,
-  Bot,
   CheckCheck,
   ClipboardList,
   RefreshCw,
+  Search,
+  Trash2,
 } from 'lucide-react';
 import { workspaceApi } from '../api/workspaceApi';
 import { formatDepartmentName } from '../constants/org';
 
+const NOTIF_TABS = [
+  { id: 'all', label: 'All' },
+  { id: 'unread', label: 'Unread' },
+  { id: 'read', label: 'Read' },
+];
+const NOTIF_LIMIT = 200;
+
+function formatWhen(iso) {
+  if (!iso) return '';
+  const dt = new Date(iso);
+  if (Number.isNaN(dt.getTime())) return '';
+  const sameDay = dt.toDateString() === new Date().toDateString();
+  return sameDay
+    ? dt.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+    : dt.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+}
+
 const TASK_STATUS_FILTER_OPTIONS = ['', 'open', 'in_progress', 'completed', 'blocked'];
 
 export default function InboxPanel({ token, onUnreadCountChange }) {
-  const [unreadOnly, setUnreadOnly] = useState(false);
+  const [readFilter, setReadFilter] = useState('all');
+  const [agentFilter, setAgentFilter] = useState('all');
+  const [notifQuery, setNotifQuery] = useState('');
+  const [clearing, setClearing] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [notifLoading, setNotifLoading] = useState(false);
   const [notifError, setNotifError] = useState(null);
@@ -26,14 +47,11 @@ export default function InboxPanel({ token, onUnreadCountChange }) {
   const [taskNotes, setTaskNotes] = useState({});
 
   const loadNotifications = useCallback(
-    async (filterUnread = unreadOnly) => {
+    async () => {
       setNotifLoading(true);
       setNotifError(null);
       try {
-        const res = await workspaceApi.getNotifications(token, {
-          unreadOnly: filterUnread,
-          limit: 50,
-        });
+        const res = await workspaceApi.getNotifications(token, { limit: NOTIF_LIMIT });
         setNotifications(res.notifications || []);
         onUnreadCountChange?.(res.unread_count ?? 0);
       } catch (err) {
@@ -42,7 +60,7 @@ export default function InboxPanel({ token, onUnreadCountChange }) {
         setNotifLoading(false);
       }
     },
-    [token, unreadOnly, onUnreadCountChange],
+    [token, onUnreadCountChange],
   );
 
   const loadTasks = useCallback(
@@ -67,7 +85,7 @@ export default function InboxPanel({ token, onUnreadCountChange }) {
   useEffect(() => {
     let cancelled = false;
     workspaceApi
-      .getNotifications(token, { unreadOnly, limit: 50 })
+      .getNotifications(token, { limit: NOTIF_LIMIT })
       .then((res) => {
         if (!cancelled) {
           setNotifications(res.notifications || []);
@@ -80,7 +98,7 @@ export default function InboxPanel({ token, onUnreadCountChange }) {
     return () => {
       cancelled = true;
     };
-  }, [token, unreadOnly, onUnreadCountChange]);
+  }, [token, onUnreadCountChange]);
 
   useEffect(() => {
     let cancelled = false;
@@ -102,13 +120,55 @@ export default function InboxPanel({ token, onUnreadCountChange }) {
     setNotifError(null);
     try {
       await workspaceApi.markNotificationRead(token, notificationId);
-      await loadNotifications(unreadOnly);
+      await loadNotifications();
     } catch (err) {
       setNotifError(err.message);
     } finally {
       setMarkingId(null);
     }
   }
+
+  async function handleDelete(notificationId) {
+    setMarkingId(notificationId);
+    setNotifError(null);
+    try {
+      await workspaceApi.deleteNotification(token, notificationId);
+      await loadNotifications();
+    } catch (err) {
+      setNotifError(err.message);
+    } finally {
+      setMarkingId(null);
+    }
+  }
+
+  async function handleClearRead() {
+    if (!window.confirm('Delete all of your read notifications?')) return;
+    setClearing(true);
+    setNotifError(null);
+    try {
+      await workspaceApi.clearReadNotifications(token);
+      await loadNotifications();
+    } catch (err) {
+      setNotifError(err.message);
+    } finally {
+      setClearing(false);
+    }
+  }
+
+  const agentOptions = useMemo(
+    () => [...new Set(notifications.map((n) => n.sender_agent).filter(Boolean))].sort(),
+    [notifications],
+  );
+  const needle = notifQuery.trim().toLowerCase();
+  const visibleNotifications = notifications.filter(
+    (n) =>
+      (readFilter === 'all' || (readFilter === 'unread' ? !n.is_read : n.is_read)) &&
+      (agentFilter === 'all' || n.sender_agent === agentFilter) &&
+      (!needle ||
+        `${n.title} ${n.message} ${n.ref_id || ''}`.toLowerCase().includes(needle)),
+  );
+  const unreadTotal = notifications.filter((n) => !n.is_read).length;
+  const hasOwnRead = notifications.some((n) => n.is_read && n.recipient_user_id);
 
   async function handleTaskUpdate(taskCode, nextStatus) {
     setBusyTaskId(taskCode);
@@ -132,84 +192,127 @@ export default function InboxPanel({ token, onUnreadCountChange }) {
         <div className="card-header">
           <div>
             <h3 className="section-title">
-              <Bell size={16} /> Notifications Inbox
+              <Bell size={16} /> Notifications
             </h3>
-            <p className="muted">Personal and department alerts sent by agents</p>
+            <p className="muted">
+              {notifications.length} total · {unreadTotal} unread
+            </p>
           </div>
 
           <div className="row-gap">
             <button
               type="button"
-              className={`btn btn-ghost btn-sm ${unreadOnly ? 'btn-active-outline' : ''}`}
-              onClick={() => setUnreadOnly((prev) => !prev)}
+              className="btn btn-ghost btn-sm"
+              onClick={handleClearRead}
+              disabled={clearing || !hasOwnRead}
+              title="Delete your read notifications"
             >
-              {unreadOnly ? 'Unread Only' : 'All'}
+              <Trash2 size={13} /> Clear read
             </button>
             <button
               type="button"
               className="btn btn-ghost btn-sm"
-              onClick={() => loadNotifications(unreadOnly)}
+              onClick={() => loadNotifications()}
               disabled={notifLoading}
+              aria-label="Refresh notifications"
             >
               <RefreshCw size={14} className={notifLoading ? 'spin' : ''} />
             </button>
           </div>
         </div>
 
-        {notifError ? <div className="alert alert-error">{notifError}</div> : null}
-
-        {notifications.length === 0 ? (
-          <div className="empty-state compact-empty">
-            <Bell size={22} className="muted" />
-            <strong>No notifications</strong>
-            <p className="muted">
-              Agent alerts (e.g. leave requests, approvals, and escalations) will appear here.
-            </p>
-          </div>
-        ) : (
-          <div className="inbox-list">
-            {notifications.map((n) => (
-              <div
-                key={n.id}
-                className={`inbox-card ${n.is_read ? '' : 'inbox-unread'}`}
+        <div className="doc-toolbar">
+          <div className="pill-tabs">
+            {NOTIF_TABS.map(({ id, label }) => (
+              <button
+                key={id}
+                type="button"
+                className={`pill-tab ${readFilter === id ? 'active' : ''}`}
+                aria-pressed={readFilter === id}
+                onClick={() => setReadFilter(id)}
               >
-                <div className="inbox-top">
-                  <div className="row-gap">
-                    {!n.is_read ? <span className="dot dot-ok" /> : null}
-                    <strong>{n.title}</strong>
-                  </div>
-                  <span className="agent-pill">
-                    <Bot size={12} /> {n.sender_agent}
-                  </span>
-                </div>
-
-                <p className="inbox-msg">{n.message}</p>
-
-                <div className="inbox-foot">
-                  <span className="muted">
-                    {n.recipient_department
-                      ? `Dept: ${formatDepartmentName(n.recipient_department)}`
-                      : `User: ${n.recipient_user_id}`}
-                    {n.ref_id ? ` · Ref: ${n.ref_id}` : ''}
-                  </span>
-
-                  {n.is_read ? (
-                    <span className="tier-pill">Read</span>
-                  ) : (
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      disabled={markingId === n.id}
-                      onClick={() => handleMarkRead(n.id)}
-                    >
-                      <CheckCheck size={13} />
-                      Mark Read
-                    </button>
-                  )}
-                </div>
-              </div>
+                {label}
+              </button>
             ))}
           </div>
+          <div className="doc-filter">
+            <Search size={14} />
+            <input
+              value={notifQuery}
+              onChange={(e) => setNotifQuery(e.target.value)}
+              placeholder="Search title, message or ID…"
+              aria-label="Search notifications"
+            />
+          </div>
+          <select
+            className="status-filter-select"
+            value={agentFilter}
+            onChange={(e) => setAgentFilter(e.target.value)}
+            aria-label="Filter by agent"
+          >
+            <option value="all">All agents</option>
+            {agentOptions.map((a) => (
+              <option key={a} value={a}>
+                {a}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {notifError ? <div className="alert alert-error">{notifError}</div> : null}
+
+        {visibleNotifications.length === 0 ? (
+          <p className="compact-empty">
+            {notifications.length === 0
+              ? 'No notifications yet. Agent alerts will appear here.'
+              : 'No notifications match these filters.'}
+          </p>
+        ) : (
+          <ul className="notif-list">
+            {visibleNotifications.map((n) => (
+              <li key={n.id} className={`notif-row ${n.is_read ? '' : 'unread'}`}>
+                <span className="notif-dot" aria-hidden="true" />
+                <div className="notif-main">
+                  <div className="notif-title">
+                    <strong>{n.title}</strong>
+                    <span className="notif-when">{formatWhen(n.created_at)}</span>
+                  </div>
+                  <p className="notif-msg">{n.message}</p>
+                  <span className="notif-meta">
+                    {n.sender_agent}
+                    {n.recipient_department
+                      ? ` · ${formatDepartmentName(n.recipient_department)}`
+                      : ''}
+                    {n.ref_id ? ` · ${n.ref_id}` : ''}
+                  </span>
+                </div>
+                <div className="notif-actions">
+                  {!n.is_read ? (
+                    <button
+                      type="button"
+                      className="msg-action"
+                      disabled={markingId === n.id}
+                      onClick={() => handleMarkRead(n.id)}
+                      aria-label="Mark as read"
+                      title="Mark as read"
+                    >
+                      <CheckCheck size={15} />
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="msg-action"
+                    disabled={markingId === n.id}
+                    onClick={() => handleDelete(n.id)}
+                    aria-label="Delete notification"
+                    title="Delete"
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
         )}
       </section>
 

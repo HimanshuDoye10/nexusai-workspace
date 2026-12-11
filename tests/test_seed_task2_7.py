@@ -26,6 +26,8 @@ def test_seed_knowledge_base_is_idempotent_and_rbac_isolated() -> None:
         qdrant_url="http://localhost:6333",
         qdrant_collection_name=collection_name,
     )
+    # Qdrant cleanup must target the collection the retrieval mode really uses.
+    collection_name = settings.active_qdrant_collection
     assert settings.is_gemini_configured is True
 
     mongo_svc = MongoDataService(settings)
@@ -113,6 +115,8 @@ def test_reseed_replaces_outdated_seed_copy_but_keeps_user_uploads() -> None:
         qdrant_url="http://localhost:6333",
         qdrant_collection_name=collection_name,
     )
+    # Qdrant cleanup must target the collection the retrieval mode really uses.
+    collection_name = settings.active_qdrant_collection
     mongo_svc = MongoDataService(settings)
     vector_svc = QdrantVectorStoreService(settings, GeminiService(settings))
     q_client, _ = vector_svc._get_clients()

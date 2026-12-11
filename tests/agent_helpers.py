@@ -10,6 +10,7 @@ from llama_index.core.tools import FunctionTool, ToolSelection
 
 from app.agents.context import AgentContext, AgentServices
 from app.services.audit_service import AuditService
+from app.services.query_router import RoutePlan
 from tests.conftest import TODAY, CompanyEnv
 
 
@@ -27,6 +28,10 @@ class FakeVectorService:
             metadata={"source": "hr_leave_policy.md", "department": "general"},
         )
         return [NodeWithScore(node=node, score=0.9)]
+
+    async def search(self, query: str, top_k: int | None = None, filters: Any = None):
+        nodes = await self.retrieve(query, top_k=top_k, filters=filters)
+        return nodes, RoutePlan("hybrid", [query], "test double")
 
     def ingest_text(self, **kwargs: Any) -> tuple[int, int]:
         self.ingested.append(kwargs)

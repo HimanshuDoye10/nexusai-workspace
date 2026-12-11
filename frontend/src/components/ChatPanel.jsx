@@ -1,17 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUp,
-  ArrowUpRight,
   Bell,
   BookOpen,
   Bot,
   Check,
+  ChevronDown,
   Copy,
   Crown,
   Lock,
   Network,
   Shield,
-  Trash2,
+  SquarePen,
   Wallet,
   LifeBuoy,
   Zap,
@@ -124,6 +124,68 @@ function buildAgents(user, isAdmin) {
   ];
 }
 
+function AgentPicker({ agents, value, onChange }) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef(null);
+  const current = agents.find((a) => a.id === value) || agents[0];
+
+  useEffect(() => {
+    if (!open) return undefined;
+    function onPointer(e) {
+      if (!rootRef.current?.contains(e.target)) setOpen(false);
+    }
+    function onKey(e) {
+      if (e.key === 'Escape') setOpen(false);
+    }
+    document.addEventListener('pointerdown', onPointer);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onPointer);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  return (
+    <div className="agent-picker" ref={rootRef}>
+      <button
+        type="button"
+        className="agent-picker-btn"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <span>{current.name}</span>
+        <ChevronDown size={16} className="agent-picker-chevron" />
+      </button>
+      {open ? (
+        <div className="agent-menu" role="menu" aria-label="Agents">
+          {agents.map(({ id, name, icon: Icon, scope, locked }) => (
+            <button
+              key={id}
+              type="button"
+              role="menuitemradio"
+              aria-checked={value === id}
+              className="agent-menu-item"
+              disabled={locked}
+              onClick={() => {
+                onChange(id);
+                setOpen(false);
+              }}
+            >
+              <Icon size={16} className="agent-menu-icon" />
+              <span className="agent-menu-text">
+                <strong>{name}</strong>
+                <small>{scope}</small>
+              </span>
+              {value === id ? <Check size={15} className="agent-menu-check" /> : null}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function CopyButton({ text }) {
   const [copied, setCopied] = useState(false);
 
@@ -138,8 +200,14 @@ function CopyButton({ text }) {
   }
 
   return (
-    <button type="button" className="icon-btn chat-copy" onClick={copy} aria-label="Copy reply">
-      {copied ? <Check size={14} /> : <Copy size={14} />}
+    <button
+      type="button"
+      className="msg-action"
+      onClick={copy}
+      aria-label="Copy reply"
+      title={copied ? 'Copied' : 'Copy'}
+    >
+      {copied ? <Check size={15} /> : <Copy size={15} />}
     </button>
   );
 }
@@ -163,6 +231,8 @@ export default function ChatPanel({
   const visiblePrompts =
     agentId === 'all' ? quickPrompts : quickPrompts.filter((p) => p.agent === agentId);
   const iconFor = (id) => agents.find((a) => a.id === id)?.icon || Bot;
+  const isEmpty = messages.length === 0 && !sending;
+  const firstName = user.full_name?.split(' ')[0] || user.username;
 
   useEffect(() => {
     const thread = threadRef.current;
@@ -174,7 +244,7 @@ export default function ChatPanel({
     const box = inputRef.current;
     if (!box) return;
     box.style.height = 'auto';
-    box.style.height = `${Math.min(box.scrollHeight, 160)}px`;
+    box.style.height = `${Math.min(box.scrollHeight, 200)}px`;
   }, [input]);
 
   function handleSelectPrompt(promptText) {
@@ -236,208 +306,141 @@ export default function ChatPanel({
     }
   }
 
-  function handleClearChat() {
+  function handleNewChat() {
     setMessages([]);
     setError(null);
+    setInput('');
+    inputRef.current?.focus();
   }
 
   return (
-    <div className="chat-page">
-      <div className="agent-dock" aria-label="Agents">
-        {agents.map(({ id, name, icon: Icon, scope, locked }) => (
-          <button
-            key={id}
-            type="button"
-            className={`agent-card ${agentId === id ? 'active' : ''}`}
-            aria-pressed={agentId === id}
-            disabled={locked}
-            onClick={() => setAgentId(id)}
-          >
-            <span className="agent-orb">
-              <Icon size={16} />
-            </span>
-            <span className="agent-card-text">
-              <strong>{name}</strong>
-              <small>{scope}</small>
-            </span>
-          </button>
-        ))}
-      </div>
-
-      <section className="card chat-shell">
-        <div className="chat-head">
-          <span className="chat-scope">
-            <span className="live-dot" />
-            {user.username} · {user.role} · {formatDepartmentName(user.department)}
-          </span>
+    <div className={`chat-page ${isEmpty ? 'is-empty' : ''}`}>
+      <header className="chat-topbar">
+        <AgentPicker agents={agents} value={agentId} onChange={setAgentId} />
+        <div className="chat-topbar-actions">
           {messages.length > 0 ? (
             <button
               type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={handleClearChat}
+              className="chat-icon-btn"
+              onClick={handleNewChat}
               disabled={sending}
+              aria-label="New chat"
+              title="New chat"
             >
-              <Trash2 size={14} /> Clear
+              <SquarePen size={17} />
             </button>
           ) : null}
         </div>
+      </header>
 
-        <div className="chat-thread" ref={threadRef} aria-live="polite">
-          {messages.length === 0 && !sending ? (
-            <div className="chat-hero">
-              <div className="hero-orb" aria-hidden="true">
-                <span />
-                <span />
-                <span />
-              </div>
-              <h2>How can I help, {user.full_name?.split(' ')[0] || user.username}?</h2>
-              <p className="muted">Pick a starting point or type your own request.</p>
-              <div className="prompt-grid">
-                {visiblePrompts.map((p) => {
-                  const Icon = iconFor(p.agent);
-                  return (
-                    <button
-                      key={p.label}
-                      type="button"
-                      className="prompt-card"
-                      onClick={() => handleSelectPrompt(p.text)}
-                    >
-                      <span className="prompt-card-top">
-                        <Icon size={16} />
-                        <ArrowUpRight size={15} className="prompt-arrow" />
-                      </span>
-                      <strong>{p.label}</strong>
-                      <small>{p.text}</small>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          ) : (
-            messages.map((msg) => (
-              <div
-                key={msg.id}
-                className={`chat-bubble-row ${msg.role === 'user' ? 'chat-row-user' : 'chat-row-bot'}`}
-              >
-                {msg.role === 'user' ? null : (
-                  <span className="agent-orb chat-avatar" aria-hidden="true">
-                    <Network size={15} />
+      <div className="chat-thread" ref={threadRef} aria-live="polite">
+        {isEmpty ? (
+          <h2 className="chat-greeting">How can I help, {firstName}?</h2>
+        ) : (
+          <div className="chat-column">
+            {messages.map((msg) =>
+              msg.role === 'user' ? (
+                <div key={msg.id} className="msg msg-user">
+                  <p className="msg-user-text">{msg.content}</p>
+                </div>
+              ) : (
+                <div key={msg.id} className="msg msg-bot">
+                  <span className="msg-avatar" aria-hidden="true">
+                    <Network size={14} />
                   </span>
-                )}
-                <article
-                  className={`chat-bubble ${msg.role === 'user' ? 'chat-user' : 'chat-bot'}`}
-                >
-                  <div className="chat-bubble-meta">
-                    <strong>{msg.role === 'user' ? user.username : 'NexusAI Workflow'}</strong>
+                  <div className="msg-body">
                     {msg.agentsInvolved?.length ? (
-                      <div className="row-gap">
+                      <div className="msg-agents">
                         {msg.agentsInvolved.map((agentName) => (
-                          <span key={agentName} className="agent-pill">
-                            <Bot size={11} /> {agentName}
+                          <span key={agentName} className="msg-agent">
+                            {agentName}
                           </span>
                         ))}
                       </div>
                     ) : null}
-                    {msg.role === 'user' ? null : <CopyButton text={msg.content} />}
-                  </div>
 
-                  {msg.role === 'user' ? (
-                    <p className="chat-text">{msg.content}</p>
-                  ) : (
                     <MarkdownMessage content={msg.content} />
-                  )}
 
-                  {msg.actionsExecuted?.length ? (
-                    <div className="chat-trace-block">
-                      <div className="chat-trace-title">
-                        <Zap size={13} /> Executed Actions ({msg.actionsExecuted.length})
-                      </div>
-                      <div className="chat-trace-items">
+                    {msg.actionsExecuted?.length ? (
+                      <div className="msg-trace">
+                        <span className="msg-trace-label">
+                          <Zap size={13} /> Actions
+                        </span>
                         {msg.actionsExecuted.map((act, idx) => (
-                          <div key={`${act.ref_id}-${idx}`} className="chat-action-pill">
-                            <code className="task-code">{act.ref_id}</code>
+                          <span key={`${act.ref_id}-${idx}`} className="msg-chip">
+                            <code>{act.ref_id}</code>
                             <span>
-                              <strong>{act.agent}</strong> · {act.summary}
+                              {act.agent} · {act.summary}
                             </span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  ) : null}
-
-                  {msg.notificationsCreated?.length ? (
-                    <div className="chat-trace-block">
-                      <div className="chat-trace-title">
-                        <Bell size={13} /> Notifications Sent ({msg.notificationsCreated.length})
-                      </div>
-                      <div className="chat-trace-items">
-                        {msg.notificationsCreated.map((n, idx) => (
-                          <div key={n.id || idx} className="chat-notif-item">
-                            <strong>{n.title}</strong> →{' '}
-                            {n.recipient_department
-                              ? `Dept: ${formatDepartmentName(n.recipient_department)}`
-                              : `User: ${n.recipient_user_id}`}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  ) : null}
-
-                  {msg.sources?.length ? (
-                    <div className="chat-trace-block">
-                      <div className="chat-trace-title">
-                        <BookOpen size={13} /> KB Sources Cited ({msg.sources.length})
-                      </div>
-                      <div className="chat-sources-row">
-                        {msg.sources.map((src, idx) => (
-                          <span key={`${src.source}-${idx}`} className="tier-pill">
-                            {src.source} · {src.department}
-                            {typeof src.score === 'number'
-                              ? ` (${Math.round(src.score * 100)}%)`
-                              : ''}
                           </span>
                         ))}
                       </div>
+                    ) : null}
+
+                    {msg.notificationsCreated?.length ? (
+                      <div className="msg-trace">
+                        <span className="msg-trace-label">
+                          <Bell size={13} /> Notified
+                        </span>
+                        {msg.notificationsCreated.map((n, idx) => (
+                          <span key={n.id || idx} className="msg-chip">
+                            <span>
+                              {n.title} →{' '}
+                              {n.recipient_department
+                                ? formatDepartmentName(n.recipient_department)
+                                : `User ${n.recipient_user_id}`}
+                            </span>
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
+
+                    {msg.sources?.length ? (
+                      <div className="msg-trace">
+                        <span className="msg-trace-label">
+                          <BookOpen size={13} /> Sources
+                        </span>
+                        {msg.sources.map((src, idx) => (
+                          <span key={`${src.source}-${idx}`} className="msg-chip">
+                            <span>
+                              {src.source} · {src.department}
+                              {typeof src.score === 'number'
+                                ? ` (${Math.round(src.score * 100)}%)`
+                                : ''}
+                            </span>
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
+
+                    <div className="msg-actions">
+                      <CopyButton text={msg.content} />
                     </div>
-                  ) : null}
-                </article>
-              </div>
-            ))
-          )}
-          {sending ? (
-            <div className="chat-bubble-row chat-row-bot">
-              <span className="agent-orb chat-avatar thinking" aria-hidden="true">
-                <Network size={15} />
-              </span>
-              <div className="chat-bubble chat-bot chat-thinking">
-                <span className="typing-dots" aria-hidden="true">
-                  <i />
-                  <i />
-                  <i />
+                  </div>
+                </div>
+              ),
+            )}
+            {sending ? (
+              <div className="msg msg-bot">
+                <span className="msg-avatar thinking" aria-hidden="true">
+                  <Network size={14} />
                 </span>
-                <span>Supervisor is working on it…</span>
+                <div className="msg-thinking">
+                  <span className="typing-dots" aria-hidden="true">
+                    <i />
+                    <i />
+                    <i />
+                  </span>
+                  <span>Supervisor is working on it…</span>
+                </div>
               </div>
-            </div>
-          ) : null}
-        </div>
-
-        {error ? <div className="alert alert-error">{error}</div> : null}
-
-        {messages.length > 0 ? (
-          <div className="chat-prompts-row">
-            {visiblePrompts.map((p) => (
-              <button
-                key={p.label}
-                type="button"
-                className="prompt-chip"
-                onClick={() => handleSelectPrompt(p.text)}
-                disabled={sending}
-              >
-                {p.label}
-              </button>
-            ))}
+            ) : null}
           </div>
-        ) : null}
+        )}
+      </div>
+
+      <div className="chat-bottom">
+        {error ? <div className="alert alert-error chat-error">{error}</div> : null}
 
         <form className="chat-composer" onSubmit={handleSend}>
           <textarea
@@ -464,11 +467,29 @@ export default function ChatPanel({
             <ArrowUp size={18} />
           </button>
         </form>
-        <p className="chat-hint">
-          Enter to send · Shift+Enter for a new line · To approve or change a record, name its ID
-          (e.g. LR-0001)
-        </p>
-      </section>
+
+        {isEmpty && visiblePrompts.length ? (
+          <div className="prompt-chips">
+            {visiblePrompts.map((p) => {
+              const Icon = iconFor(p.agent);
+              return (
+                <button
+                  key={p.label}
+                  type="button"
+                  className="prompt-chip"
+                  title={p.text}
+                  onClick={() => handleSelectPrompt(p.text)}
+                >
+                  <Icon size={15} />
+                  {p.label}
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
+
+        <p className="chat-hint">To approve or change a record, name its ID (e.g. LR-0001).</p>
+      </div>
     </div>
   );
 }

@@ -306,12 +306,23 @@ class SourceSnippet(BaseModel):
     metadata: dict[str, Any] = Field(default_factory=dict)
 
 
+class RetrievalPlan(BaseModel):
+    """How the query router chose to search: strategy, queries run, and why."""
+
+    strategy: str
+    queries: list[str] = Field(default_factory=list)
+    reason: str = ""
+    reranked: bool = False
+    decided_by: str = "rules"
+
+
 class RetrieveResponse(BaseModel):
     """Raw semantic retrieval results from Qdrant filtered by user permissions."""
 
     query: str
     user: AuthenticatedUser
     results: list[SourceSnippet] = Field(default_factory=list)
+    plan: RetrievalPlan | None = None
 
 
 class NotificationItem(BaseModel):
@@ -655,3 +666,68 @@ class DepartmentBudgetResponse(BaseModel):
     remaining_budget: float
     approved_claims_count: int = 0
     pending_claims_count: int = 0
+
+
+# ---------- Candidate resumes (HR) ----------
+
+
+class CandidateItem(BaseModel):
+    """A candidate's extracted profile (the raw resume text is never returned)."""
+
+    candidate_code: str
+    status: str
+    source: str | None = None
+    full_name: str | None = None
+    email: str | None = None
+    phone: str | None = None
+    current_title: str | None = None
+    current_company: str | None = None
+    degree_level: str | None = None
+    field_of_study: str | None = None
+    field_category: str | None = None
+    experience_years: float | None = None
+    city: str | None = None
+    skills: list[str] = Field(default_factory=list)
+    summary: str | None = None
+    error: str | None = None
+    duplicate_of: str | None = None
+    uploaded_by: str | None = None
+    uploaded_at: str | None = None
+    processed_at: str | None = None
+
+
+class CandidateUploadResult(BaseModel):
+    """Per-file outcome of a bulk resume upload."""
+
+    file: str
+    status: str  # queued | duplicate | rejected
+    candidate_code: str | None = None
+    reason: str | None = None
+
+
+class CandidateUploadResponse(BaseModel):
+    queued: int
+    duplicates: int
+    rejected: int
+    results: list[CandidateUploadResult] = Field(default_factory=list)
+
+
+class CandidateStatsResponse(BaseModel):
+    pending: int = 0
+    processing: int = 0
+    ready: int = 0
+    failed: int = 0
+    duplicate: int = 0
+    total: int = 0
+    worker_running: bool = False
+
+
+class CandidateSearchResponse(BaseModel):
+    total_matched: int
+    returned: int
+    filters: dict[str, Any] = Field(default_factory=dict)
+    candidates: list[CandidateItem] = Field(default_factory=list)
+
+
+class CandidateListResponse(BaseModel):
+    candidates: list[CandidateItem] = Field(default_factory=list)

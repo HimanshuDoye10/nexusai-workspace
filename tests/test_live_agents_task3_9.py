@@ -136,7 +136,7 @@ def test_live_leave_workflow_through_chat() -> None:
     finally:
         app.dependency_overrides.clear()
         mongo.client.drop_database(settings.mongo_db_name)
-        if qdrant.collection_exists(settings.qdrant_collection_name):
-            qdrant.delete_collection(settings.qdrant_collection_name)
+        if qdrant.collection_exists(settings.active_qdrant_collection):
+            qdrant.delete_collection(settings.active_qdrant_collection)
         mongo.close()
         asyncio.run(vector.aclose())

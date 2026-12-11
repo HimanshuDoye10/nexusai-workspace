@@ -56,23 +56,27 @@ export default function ProfilePanel({ token, user, onUserUpdated, onOpenLeaves 
             <span className="meta-label">
               <User size={12} /> Username
             </span>
-            <strong>{user.username}</strong>
+            <strong title={user.username}>{user.username}</strong>
           </div>
           <div className="meta-item">
             <span className="meta-label">
               <Mail size={12} /> Work Email
             </span>
-            <strong>{user.email || 'Not set'}</strong>
+            <strong title={user.email || 'Not set'}>{user.email || 'Not set'}</strong>
           </div>
           <div className="meta-item">
             <span className="meta-label">
               <Shield size={12} /> Reporting Manager
             </span>
-            <strong>{user.manager_id || 'Direct to Executive'}</strong>
+            <strong title={user.manager_id || 'Direct to Executive'}>
+              {user.manager_id || 'Direct to Executive'}
+            </strong>
           </div>
           <div className="meta-item">
             <span className="meta-label">Verified By</span>
-            <strong>{user.verified_by || 'System'}</strong>
+            <strong title={user.verified_by || 'System'}>
+              {user.verified_by || 'System'}
+            </strong>
           </div>
         </div>
 

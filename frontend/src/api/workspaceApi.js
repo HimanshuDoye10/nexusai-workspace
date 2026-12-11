@@ -47,6 +47,15 @@ export const workspaceApi = {
       token,
     }),
 
+  deleteNotification: (token, notificationId) =>
+    apiRequest(`/notifications/${encodeURIComponent(notificationId)}`, {
+      method: 'DELETE',
+      token,
+    }),
+
+  clearReadNotifications: (token) =>
+    apiRequest('/notifications/read', { method: 'DELETE', token }),
+
   getTasks: (token, { status = '', limit = 50 } = {}) => {
     const params = new URLSearchParams({ limit: String(limit) });
     if (status) {

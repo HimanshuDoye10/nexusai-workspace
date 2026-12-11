@@ -216,3 +216,30 @@ class NotificationService:
         if not updated:
             raise LookupError(f"Notification '{notification_id}' not found.")
         return self._to_notification_dict(updated)
+
+    def delete_notification(
+        self,
+        user: AuthenticatedUser,
+        notification_id: str,
+    ) -> None:
+        """Delete a notification after verifying RBAC ownership/department access."""
+        try:
+            object_id = ObjectId(notification_id)
+        except InvalidId as exc:
+            raise ValueError("Invalid notification_id format.") from exc
+
+        col = self._notifications_collection()
+        doc = col.find_one({"_id": object_id})
+        if not doc:
+            raise LookupError(f"Notification '{notification_id}' not found.")
+
+        if not self._can_access_notification(user, doc):
+            raise PermissionError("You are not authorized to access this notification.")
+
+        col.delete_one({"_id": object_id})
+
+    def clear_read(self, user: AuthenticatedUser) -> int:
+        """Delete the user's own read notifications; shared department alerts are kept."""
+        col = self._notifications_collection()
+        result = col.delete_many({"recipient_user_id": user.username, "is_read": True})
+        return int(result.deleted_count)

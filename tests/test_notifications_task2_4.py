@@ -51,6 +51,36 @@ def test_notification_service_validation_and_error_paths() -> None:
         svc.mark_as_read(ALICE, str(ObjectId()))
 
 
+def test_delete_notification_rbac_and_clear_read_scope() -> None:
+    fake_col = MagicMock()
+    fake_mongo = MagicMock()
+    fake_mongo.collection.return_value = fake_col
+    svc = NotificationService(Settings(_env_file=None), fake_mongo)
+    svc._indexes_initialized = True
+
+    with pytest.raises(ValueError, match="Invalid notification_id"):
+        svc.delete_notification(ALICE, "bad-id")
+
+    fake_col.find_one.return_value = None
+    with pytest.raises(LookupError, match="not found"):
+        svc.delete_notification(ALICE, str(ObjectId()))
+
+    fake_col.find_one.return_value = {"_id": ObjectId(), "recipient_user_id": "bob"}
+    with pytest.raises(PermissionError, match="not authorized"):
+        svc.delete_notification(ALICE, str(ObjectId()))
+    fake_col.delete_one.assert_not_called()
+
+    own_id = ObjectId()
+    fake_col.find_one.return_value = {"_id": own_id, "recipient_user_id": "alice"}
+    svc.delete_notification(ALICE, str(own_id))
+    fake_col.delete_one.assert_called_once_with({"_id": own_id})
+
+    # Clearing read notifications only touches the caller's personal inbox, even for admins.
+    fake_col.delete_many.return_value.deleted_count = 4
+    assert svc.clear_read(CEO) == 4
+    fake_col.delete_many.assert_called_once_with({"recipient_user_id": "ceo", "is_read": True})
+
+
 def test_live_mongodb_notification_bus_isolation_and_read_flow() -> None:
     live_settings = Settings(mongo_db_name="test_task2_4_notifications_db")
     mongo_svc = MongoDataService(live_settings)

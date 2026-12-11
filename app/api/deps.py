@@ -8,6 +8,7 @@ from app.agents.orchestrator import ChatService
 from app.core.config import Settings, get_settings
 from app.core.security import AuthenticatedUser, decode_access_token, is_admin_role
 from app.services.auth_service import AuthService
+from app.services.candidate_service import CandidateService
 from app.services.finance_service import FinanceService
 from app.services.hr_service import HRService
 from app.services.mongo_service import MongoDataService
@@ -57,6 +58,11 @@ def get_ticket_service(request: Request) -> TicketService:
 def get_finance_service(request: Request) -> FinanceService:
     """Return the app's FinanceService."""
     return request.app.state.finance_service
+
+
+def get_candidate_service(request: Request) -> CandidateService:
+    """Return the shared CandidateService instance."""
+    return request.app.state.candidate_service
 
 
 def get_chat_service(request: Request) -> ChatService:

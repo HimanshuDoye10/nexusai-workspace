@@ -14,9 +14,9 @@
 | :--- | :--- | ---: | ---: | ---: |
 | **Tier A — Company Public** | `public` | 6 | 14 | 20 |
 | **Tier B — Department Level (10 depts)** | `department` | 1 | 63 | 64 |
-| **Tier C — User Private (14 owners)** | `private` | 1 | 21 | 22 |
+| **Tier C — User Private (15 owners)** | `private` | 3 | 21 | 24 |
 | **Tier D — Executive Confidential** | `executive` | 0 | 10 | 10 |
-| **Total** | **All 4 Tiers** | **8** | **108** | **116** |
+| **Total** | **All 4 Tiers** | **10** | **108** | **118** |
 
 ---
 
@@ -141,6 +141,8 @@
 - [ ] `private/bob/priv_bob_jwt_rotation_scratchpad.md` (`department: "technology"`, `owner_id: "bob"`)
 - [ ] `private/bob/priv_bob_oncall_retrospective.txt` (`department: "technology"`, `owner_id: "bob"`)
 - [x] `private/bob/priv_bob_qdrant_latency_notes.json` — Generated (`private`, `technology`, `bob`)
+- [x] `private/bhargav/priv_bhargav_doye_personal_profile.md` — Generated (`private`, `general`, `bhargav`)
+- [x] `private/himanshu/priv_himanshu_doye_personal_profile.md` — Generated (`private`, `executive`, `himanshu`)
 - [ ] `private/carol/priv_carol_candidate_debrief_402.md` (`department: "hr"`, `owner_id: "carol"`)
 - [ ] `private/carol/priv_carol_hr_weekly_1on1.txt` (`department: "hr"`, `owner_id: "carol"`)
 - [ ] `private/dave/priv_dave_vendor_variance_notes.md` (`department: "finance"`, `owner_id: "dave"`)

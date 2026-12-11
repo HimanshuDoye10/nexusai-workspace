@@ -13,6 +13,7 @@ class GeminiService:
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
         self._llm: GoogleGenAI | None = None
+        self._search_llm: GoogleGenAI | None = None
         self._embed_model: GoogleGenAIEmbedding | None = None
 
     def _ensure_configured(self) -> None:
@@ -39,6 +40,25 @@ class GeminiService:
             LlamaSettings.llm = self._llm
             self._sync_chunk_settings()
         return self._llm
+
+    @property
+    def search_llm(self) -> GoogleGenAI:
+        """Return the LLM for search helpers: reranking and query routing.
+
+        Gemini rate limits are per model, so a separate GEMINI_SEARCH_MODEL keeps
+        these calls from using up the agents' quota. Empty means the agents' model.
+        """
+        if not self._settings.gemini_search_model:
+            return self.llm
+        self._ensure_configured()
+        if self._search_llm is None:
+            # Temperature 0: the same input should get the same scores and routes.
+            self._search_llm = GoogleGenAI(
+                model=self._settings.gemini_search_model,
+                api_key=self._settings.google_api_key,
+                temperature=0.0,
+            )
+        return self._search_llm
 
     @property
     def embed_model(self) -> GoogleGenAIEmbedding:

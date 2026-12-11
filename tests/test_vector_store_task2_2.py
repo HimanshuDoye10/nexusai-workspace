@@ -78,6 +78,8 @@ def test_live_qdrant_server_payload_indexes_and_rbac_with_gemini() -> None:
         qdrant_url="http://localhost:6333",
         qdrant_collection_name=collection_name,
     )
+    # Qdrant cleanup must target the collection the retrieval mode really uses.
+    collection_name = live_settings.active_qdrant_collection
     assert live_settings.is_gemini_configured is True, ".env GOOGLE_API_KEY must be set."
 
     gemini_service = GeminiService(live_settings)

@@ -1,0 +1,154 @@
+[
+  {
+    "query": "PUB-POL-002",
+    "expected": [
+      "pub_hybrid_remote_work_policy.md"
+    ]
+  },
+  {
+    "query": "PUB-SEC-005",
+    "expected": [
+      "pub_global_offices_security_and_compliance_handbook.pdf"
+    ]
+  },
+  {
+    "query": "PUB-PROD-003 platform capabilities",
+    "expected": [
+      "pub_products_platform_and_solutions_catalog.pdf"
+    ]
+  },
+  {
+    "query": "\"Gandhi Jayanti\"",
+    "expected": [
+      "company_holidays_2026.md"
+    ]
+  },
+  {
+    "query": "Project Horizon",
+    "expected": [
+      "executive_q4_board_memo.md"
+    ]
+  },
+  {
+    "query": "how many sick days do I get per year",
+    "expected": [
+      "hr_leave_policy.md"
+    ]
+  },
+  {
+    "query": "which days are paid company holidays this year",
+    "expected": [
+      "company_holidays_2026.md"
+    ]
+  },
+  {
+    "query": "what are the core working hours",
+    "expected": [
+      "employee_handbook.md"
+    ]
+  },
+  {
+    "query": "who approves an expense claim of 2000 dollars",
+    "expected": [
+      "finance_expense_policy.md"
+    ]
+  },
+  {
+    "query": "what happens during a production outage",
+    "expected": [
+      "it_incident_runbook.md"
+    ]
+  },
+  {
+    "query": "first response time for platinum customers",
+    "expected": [
+      "support_refund_sla_kb.md"
+    ]
+  },
+  {
+    "query": "discount above 15 percent on an enterprise deal",
+    "expected": [
+      "sales_enterprise_playbook.md"
+    ]
+  },
+  {
+    "query": "governing law for mutual NDAs",
+    "expected": [
+      "legal_nda_msa_guide.md"
+    ]
+  },
+  {
+    "query": "ad budget sign-off for a campaign",
+    "expected": [
+      "marketing_brand_guidelines.md"
+    ]
+  },
+  {
+    "query": "can I work remotely from another country",
+    "expected": [
+      "pub_hybrid_remote_work_policy.md"
+    ]
+  },
+  {
+    "query": "company mission and history",
+    "expected": [
+      "pub_company_profile_mission_history.pdf"
+    ]
+  },
+  {
+    "query": "How many casual leave days do I get? What receipts do I need for an expense claim?",
+    "expected": [
+      "hr_leave_policy.md",
+      "finance_expense_policy.md"
+    ]
+  },
+  {
+    "query": "P0 severity definition and also the Gold account support response time",
+    "expected": [
+      "it_incident_runbook.md",
+      "support_refund_sla_kb.md"
+    ]
+  },
+  {
+    "query": "NDA confidentiality term; enterprise tier starting price",
+    "expected": [
+      "legal_nda_msa_guide.md",
+      "sales_enterprise_playbook.md"
+    ]
+  },
+  {
+    "query": "core working hours as well as the list of company holidays",
+    "expected": [
+      "employee_handbook.md",
+      "company_holidays_2026.md"
+    ]
+  },
+  {
+    "query": "casual leave allowance and the receipts required for expense claims",
+    "expected": [
+      "hr_leave_policy.md",
+      "finance_expense_policy.md"
+    ]
+  },
+  {
+    "query": "what is the NDA confidentiality term and how much does the enterprise tier cost",
+    "expected": [
+      "legal_nda_msa_guide.md",
+      "sales_enterprise_playbook.md"
+    ]
+  },
+  {
+    "query": "platinum support first response time and the severity levels for production incidents",
+    "expected": [
+      "support_refund_sla_kb.md",
+      "it_incident_runbook.md"
+    ]
+  },
+  {
+    "query": "brand campaign budget approval rules and company holidays in October",
+    "expected": [
+      "marketing_brand_guidelines.md",
+      "company_holidays_2026.md"
+    ]
+  }
+]

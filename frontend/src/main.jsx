@@ -5,7 +5,7 @@ import App from './App.jsx'
 
 // Feed the cursor position to the glass surfaces for their hover light.
 const GLASS =
-  '.card, .stat-tile, .kpi-card, .hero-banner, .agent-card, .prompt-card, .dept-card, .inbox-card, .doc-card, .result-card, .pending-card'
+  '.card, .stat-tile, .kpi-card, .hero-banner, .dept-card, .inbox-card, .doc-card, .result-card, .pending-card'
 
 document.addEventListener('pointermove', (event) => {
   for (let el = event.target.closest?.(GLASS); el; el = el.parentElement?.closest(GLASS)) {

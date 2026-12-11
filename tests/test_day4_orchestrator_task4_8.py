@@ -3,9 +3,14 @@
 import asyncio
 import json
 
+from llama_index.core.schema import NodeWithScore, TextNode
+
 from app.agents.executive_agent import build_executive_tools
+from app.agents.hr_agent import build_hr_agent
 from app.agents.orchestrator import ChatService
+from app.agents.supervisor import build_supervisor_agent
 from app.core.security import AuthenticatedUser
+from app.services.query_router import RoutePlan
 from tests.agent_helpers import ScriptedLLM, build_context, build_services, call, tool_call, tool_map
 from tests.conftest import TODAY, CompanyEnv
 
@@ -203,3 +208,117 @@ def test_finance_threshold_rbac_and_live_executive_kpi_counts(company: CompanyEn
     assert kpi["expenses_by_status"] == {"approved": 1}
     assert kpi["deals"] == 0
     assert "Deal module" in kpi["note"]
+
+
+def _matches_filters(meta: dict, f) -> bool:
+    if f is None:
+        return True
+    if hasattr(f, "filters"):
+        checks = [_matches_filters(meta, sub) for sub in f.filters]
+        cond = str(getattr(f, "condition", "and")).lower()
+        return any(checks) if "or" in cond else all(checks)
+    return meta.get(f.key) == f.value
+
+
+def test_supervisor_and_hr_private_personal_document_lookup(company: CompanyEnv) -> None:
+    rec = company.auth.create_user_by_admin(
+        username="bhargav",
+        password="Password!123",
+        role="employee",
+        department="product",
+        admin_username="ceo",
+        manager_id="ceo",
+        full_name="Bhargav Doye",
+        email="bhargav@gmail.com",
+    )
+    company.users["bhargav"] = AuthenticatedUser(
+        id=rec["id"],
+        username="bhargav",
+        role="employee",
+        department="product",
+        manager_id="ceo",
+    )
+
+    private_doc = NodeWithScore(
+        node=TextNode(
+            text="Full Name: Bhargav Doye\nDate of Birth: August 14, 1998\nPet: Bruno",
+            metadata={
+                "source": "priv_bhargav_doye_personal_profile.md",
+                "department": "product",
+                "access_level": "private",
+                "owner_id": "bhargav",
+            },
+        ),
+        score=0.95,
+    )
+
+    class PrivateDocVector:
+        async def retrieve(self, query: str, top_k: int | None = None, filters=None):
+            return [private_doc] if _matches_filters(private_doc.node.metadata, filters) else []
+
+        async def search(self, query: str, top_k: int | None = None, filters=None):
+            return await self.retrieve(query, top_k, filters), RoutePlan("hybrid", [query], "test")
+
+    vector = PrivateDocVector()
+    services = build_services(company, vector=vector)
+
+    # HRAgent's department_hint="hr" blocks a private document tagged department="product",
+    # so SupervisorAgent's search_company_knowledge (no department_hint) is required.
+    hr_agent = build_hr_agent(build_context(company, "bhargav", vector=vector), ScriptedLLM(["ok"]))
+    hr_tools = tool_map(hr_agent.tools)
+    assert "No matching documents were found." in asyncio.run(
+        call(hr_tools["search_hr_policy"], query="date of birth")
+    )
+    assert "SupervisorAgent" in hr_agent.system_prompt
+    assert "private" in hr_agent.system_prompt.lower()
+
+    sup_agent = build_supervisor_agent(
+        build_context(company, "bhargav", vector=vector), ScriptedLLM(["ok"]), [hr_agent]
+    )
+    sup_tool_desc = tool_map(sup_agent.tools)["search_company_knowledge"].metadata.description.lower()
+    assert "private" in sup_tool_desc or "personal" in sup_tool_desc
+
+    # Path A: Supervisor answers directly with search_company_knowledge
+    direct_llm = ScriptedLLM(
+        [
+            tool_call("search_company_knowledge", query="what is my date of birth"),
+            "Your date of birth is August 14, 1998.",
+        ]
+    )
+    direct_res = asyncio.run(
+        ChatService(
+            settings=company.settings,
+            llm_provider=lambda: direct_llm,
+            services=services,
+            today_provider=lambda: TODAY,
+        ).chat(company.users["bhargav"], "what is my date of birth?")
+    )
+    assert direct_res.agents_involved == ["SupervisorAgent"]
+    assert "August 14, 1998" in direct_res.reply
+    assert "search_company_knowledge" in direct_llm.calls[0]["tools"]
+    assert "private" in direct_llm.calls[0]["system"].lower()
+
+    # Path B: If Supervisor mistakenly delegates to HRAgent first, HRAgent hands back to SupervisorAgent
+    fallback_llm = ScriptedLLM(
+        [
+            tool_call("handoff", to_agent="HRAgent", reason="Check profile DOB"),
+            tool_call("get_employee_profile"),
+            tool_call("handoff", to_agent="SupervisorAgent", reason="Search private docs for DOB"),
+            tool_call("search_company_knowledge", query="date of birth"),
+            "Your date of birth is August 14, 1998 (from priv_bhargav_doye_personal_profile.md).",
+        ]
+    )
+    fallback_res = asyncio.run(
+        ChatService(
+            settings=company.settings,
+            llm_provider=lambda: fallback_llm,
+            services=services,
+            today_provider=lambda: TODAY,
+        ).chat(company.users["bhargav"], "what is my date of birth?")
+    )
+    assert fallback_res.agents_involved == ["SupervisorAgent", "HRAgent"]
+    assert "August 14, 1998" in fallback_res.reply
+    # Verify Supervisor actually received the private document snippet via search_company_knowledge
+    final_sup_messages = " ".join(content for _, content in fallback_llm.calls[-1]["messages"])
+    assert "August 14, 1998" in final_sup_messages
+    assert "priv_bhargav_doye_personal_profile.md" in final_sup_messages

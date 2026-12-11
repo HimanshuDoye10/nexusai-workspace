@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
+  ChevronRight,
   Database,
   FileText,
   FileUp,
@@ -34,6 +35,112 @@ function getAllowedDepartments(user, isAdmin) {
   return Array.from(new Set([user.department || 'general']));
 }
 
+const PAGE_SIZE = 25;
+
+function DocumentList({ documents }) {
+  const [filter, setFilter] = useState('');
+  const [level, setLevel] = useState('all');
+  const [dept, setDept] = useState('all');
+  const [limit, setLimit] = useState(PAGE_SIZE);
+  const [openId, setOpenId] = useState(null);
+
+  const levels = useMemo(() => [...new Set(documents.map((d) => d.access_level))].sort(), [documents]);
+  const depts = useMemo(() => [...new Set(documents.map((d) => d.department))].sort(), [documents]);
+
+  const needle = filter.trim().toLowerCase();
+  const filtered = documents.filter(
+    (d) =>
+      (level === 'all' || d.access_level === level) &&
+      (dept === 'all' || d.department === dept) &&
+      (!needle ||
+        d.source.toLowerCase().includes(needle) ||
+        String(d.owner_id || '').toLowerCase().includes(needle)),
+  );
+  const shown = filtered.slice(0, limit);
+
+  function resetPaging(setter) {
+    return (e) => {
+      setter(e.target.value);
+      setLimit(PAGE_SIZE);
+    };
+  }
+
+  return (
+    <>
+      <div className="doc-toolbar">
+        <div className="doc-filter">
+          <Search size={14} />
+          <input
+            value={filter}
+            onChange={resetPaging(setFilter)}
+            placeholder="Filter by file name or owner…"
+            aria-label="Filter documents"
+          />
+        </div>
+        <select className="status-filter-select" value={level} onChange={resetPaging(setLevel)} aria-label="Access level">
+          <option value="all">All access</option>
+          {levels.map((l) => (
+            <option key={l} value={l}>
+              {l}
+            </option>
+          ))}
+        </select>
+        <select className="status-filter-select" value={dept} onChange={resetPaging(setDept)} aria-label="Department">
+          <option value="all">All departments</option>
+          {depts.map((d) => (
+            <option key={d} value={d}>
+              {formatDepartmentName(d)}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {filtered.length === 0 ? (
+        <p className="compact-empty">No documents match these filters.</p>
+      ) : (
+        <ul className="doc-list">
+          {shown.map((doc) => {
+            const open = openId === doc.id;
+            return (
+              <li key={doc.id} className={`doc-row ${open ? 'open' : ''}`}>
+                <button
+                  type="button"
+                  className="doc-row-main"
+                  aria-expanded={open}
+                  onClick={() => setOpenId(open ? null : doc.id)}
+                >
+                  <ChevronRight size={14} className="doc-row-chevron" />
+                  <FileText size={15} className="doc-row-icon" />
+                  <span className="doc-row-name" title={doc.source}>
+                    {doc.source}
+                  </span>
+                  <span className="doc-row-meta">{formatDepartmentName(doc.department)}</span>
+                  <span className="doc-row-meta">{doc.owner_id}</span>
+                  <span className="doc-row-meta doc-row-chunks">{doc.chunks_created} chunks</span>
+                  <span className={`tier-pill tier-${doc.access_level}`}>{doc.access_level}</span>
+                </button>
+                {open ? <p className="doc-row-preview">{doc.preview}</p> : null}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      <div className="doc-list-foot">
+        <span className="muted">
+          Showing {shown.length} of {filtered.length}
+          {filtered.length !== documents.length ? ` (filtered from ${documents.length})` : ''}
+        </span>
+        {filtered.length > shown.length ? (
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setLimit((n) => n + PAGE_SIZE)}>
+            Show more
+          </button>
+        ) : null}
+      </div>
+    </>
+  );
+}
+
 export default function KnowledgePanel({ token, user, isAdmin }) {
   const allowedDepts = getAllowedDepartments(user, isAdmin);
   const allowedLevels = getAllowedAccessOptions(user, isAdmin);
@@ -61,12 +168,13 @@ export default function KnowledgePanel({ token, user, isAdmin }) {
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState(null);
   const [searchResults, setSearchResults] = useState(null);
+  const [searchPlan, setSearchPlan] = useState(null);
 
   const loadDocuments = useCallback(async () => {
     setDocsLoading(true);
     setDocsError(null);
     try {
-      const data = await workspaceApi.getDocuments(token, 50);
+      const data = await workspaceApi.getDocuments(token, 200);
       setDocsData(data);
     } catch (err) {
       setDocsError(err.message);
@@ -78,7 +186,7 @@ export default function KnowledgePanel({ token, user, isAdmin }) {
   useEffect(() => {
     let cancelled = false;
     workspaceApi
-      .getDocuments(token, 50)
+      .getDocuments(token, 200)
       .then((data) => {
         if (!cancelled) {
           setDocsData(data);
@@ -148,6 +256,7 @@ export default function KnowledgePanel({ token, user, isAdmin }) {
         top_k: Number(topK),
       });
       setSearchResults(res.results || []);
+      setSearchPlan(res.plan || null);
     } catch (err) {
       setSearchError(err.message);
     } finally {
@@ -323,6 +432,13 @@ export default function KnowledgePanel({ token, user, isAdmin }) {
           ) : null}
 
           <div className="search-results-wrap">
+            {searchPlan && searchResults !== null ? (
+              <p className="search-plan" title={searchPlan.queries?.join(' | ')}>
+                Searched with <strong>{searchPlan.strategy}</strong>
+                {searchPlan.reranked ? ' + reranked' : ''}
+                {searchPlan.decided_by === 'gemini' ? ' (planned by Gemini)' : ''} · {searchPlan.reason}
+              </p>
+            ) : null}
             {searchResults === null ? (
               <div className="empty-state compact-empty">
                 <Search size={20} className="muted" />
@@ -401,26 +517,7 @@ export default function KnowledgePanel({ token, user, isAdmin }) {
             </p>
           </div>
         ) : docsData?.documents ? (
-          <div className="doc-grid">
-            {docsData.documents.map((doc) => (
-              <div key={doc.id} className="doc-card">
-                <div className="doc-card-top">
-                  <strong title={doc.source}>{doc.source}</strong>
-                  <span className={`tier-pill tier-${doc.access_level}`}>
-                    {doc.access_level}
-                  </span>
-                </div>
-                <div className="doc-meta">
-                  <span>{formatDepartmentName(doc.department)}</span>
-                  <span>·</span>
-                  <span>Owner: {doc.owner_id}</span>
-                  <span>·</span>
-                  <span>{doc.chunks_created} chunk(s)</span>
-                </div>
-                <p className="doc-preview">{doc.preview}</p>
-              </div>
-            ))}
-          </div>
+          <DocumentList documents={docsData.documents} />
         ) : null}
       </section>
     </div>

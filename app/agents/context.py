@@ -8,6 +8,7 @@ from app.core.config import Settings
 from app.core.security import AuthenticatedUser
 from app.services.audit_service import AuditService
 from app.services.auth_service import AuthService
+from app.services.candidate_service import CandidateService
 from app.services.finance_service import FinanceService
 from app.services.hr_service import HRService
 from app.services.mongo_service import MongoDataService
@@ -31,6 +32,7 @@ class AgentServices:
     audit: AuditService
     tickets: TicketService | None = None
     finance: FinanceService | None = None
+    candidates: CandidateService | None = None
 
 
 @dataclass

@@ -1,7 +1,6 @@
 import {
   Bell,
   BookOpen,
-  Bot,
   CalendarDays,
   LayoutDashboard,
   LogOut,
@@ -9,13 +8,16 @@ import {
   ShieldCheck,
   Ticket,
   UserCircle2,
+  Users,
   Wallet,
 } from 'lucide-react';
 import { formatDepartmentName, getInitials } from '../constants/org';
+import ThemeToggle from './ThemeToggle';
 
 export default function Sidebar({
   user,
   isAdmin,
+  isHrStaff,
   activeView,
   onNavigate,
   pendingCount,
@@ -29,6 +31,7 @@ export default function Sidebar({
     { id: 'tickets', label: 'Tickets & Incidents', icon: Ticket },
     { id: 'expenses', label: 'Expenses & Budget', icon: Wallet },
     { id: 'knowledge', label: 'Knowledge Base', icon: BookOpen },
+    ...(isHrStaff ? [{ id: 'candidates', label: 'Candidates', icon: Users }] : []),
     {
       id: 'inbox',
       label: 'Inbox & Tasks',
@@ -46,7 +49,6 @@ export default function Sidebar({
           },
         ]
       : []),
-    { id: 'agents', label: 'Department Agents', icon: Bot },
   ];
 
   return (
@@ -91,10 +93,13 @@ export default function Sidebar({
           </div>
         </div>
 
-        <button type="button" className="btn btn-ghost btn-full" onClick={onLogout}>
-          <LogOut size={15} />
-          Sign Out
-        </button>
+        <div className="sidebar-actions">
+          <button type="button" className="btn btn-ghost sidebar-signout" onClick={onLogout}>
+            <LogOut size={15} />
+            Sign Out
+          </button>
+          <ThemeToggle />
+        </div>
       </div>
     </aside>
   );

@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { authApi } from './api/authApi';
 import { workspaceApi } from './api/workspaceApi';
 import AdminPanel from './components/AdminPanel';
-import AgentsPreview from './components/AgentsPreview';
 import AuthGate from './components/AuthGate';
+import CandidatesPanel from './components/CandidatesPanel';
 import ChatPanel from './components/ChatPanel';
 import DashboardOverview from './components/DashboardOverview';
 import FinancePanel from './components/FinancePanel';
@@ -13,7 +13,6 @@ import LeavePanel from './components/LeavePanel';
 import ProfilePanel from './components/ProfilePanel';
 import Sidebar from './components/Sidebar';
 import TicketsPanel from './components/TicketsPanel';
-import TopBar from './components/TopBar';
 import { ADMIN_ROLES } from './constants/org';
 
 const TOKEN_STORAGE_KEY = 'rag_access_token';
@@ -96,6 +95,10 @@ export default function App() {
   }, [token]);
 
   const isAdmin = Boolean(user && ADMIN_ROLES.has(user.role));
+  // Candidate resumes are personal data: CEO/CTO and the HR Manager only (matches the API).
+  const isHrStaff = Boolean(
+    user && (isAdmin || (user.role === 'manager' && user.department === 'hr')),
+  );
 
   const refreshWorkspaceState = useCallback(async () => {
     if (!token) return;
@@ -194,6 +197,7 @@ export default function App() {
       <Sidebar
         user={user}
         isAdmin={isAdmin}
+        isHrStaff={isHrStaff}
         activeView={activeView}
         onNavigate={setActiveView}
         pendingCount={pendingCount}
@@ -202,8 +206,6 @@ export default function App() {
       />
 
       <div className="portal-main" data-area={activeView}>
-        <TopBar activeView={activeView} />
-
         <main className="portal-content" key={activeView}>
           {activeView === 'overview' && (
             <DashboardOverview
@@ -262,11 +264,9 @@ export default function App() {
               onOpenLeaves={() => setActiveView('leaves')}
             />
           )}
+          {activeView === 'candidates' && isHrStaff && <CandidatesPanel token={token} />}
           {activeView === 'approvals' && isAdmin && (
             <AdminPanel token={token} onPendingCountChange={setPendingCount} />
-          )}
-          {activeView === 'agents' && (
-            <AgentsPreview user={user} isAdmin={isAdmin} onNavigate={setActiveView} />
           )}
         </main>
       </div>

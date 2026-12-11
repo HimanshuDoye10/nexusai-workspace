@@ -32,6 +32,7 @@ from app.models.schemas import (
     NotificationItem,
     NotificationListResponse,
     RetrieveRequest,
+    RetrievalPlan,
     RetrieveResponse,
     SourceSnippet,
     TextIngestRequest,
@@ -271,7 +272,7 @@ def list_documents(
         return DocumentStatsResponse(
             **stats,
             documents=docs,
-            qdrant_collection=settings.qdrant_collection_name,
+            qdrant_collection=settings.active_qdrant_collection,
             total_vectors_in_collection=total_vectors,
         )
     except ValueError as exc:
@@ -292,7 +293,7 @@ async def retrieve_chunks(
     """Run RBAC-filtered Qdrant vector retrieval for the authenticated user."""
     try:
         access_filters = build_qdrant_access_filter(current_user)
-        nodes = await vector_service.retrieve(
+        nodes, plan = await vector_service.search(
             query=payload.query,
             top_k=payload.top_k,
             filters=access_filters,
@@ -309,6 +310,13 @@ async def retrieve_chunks(
             query=payload.query,
             user=current_user,
             results=results,
+            plan=RetrievalPlan(
+                strategy=plan.strategy,
+                queries=plan.queries,
+                reason=plan.reason,
+                reranked=plan.reranked,
+                decided_by=plan.decided_by,
+            ),
         )
     except ValueError as exc:
         raise _value_error_to_http_exception(exc) from exc
@@ -357,6 +365,50 @@ def mark_notification_read(
     try:
         updated = notification_service.mark_as_read(current_user, notification_id)
         return NotificationItem(**updated)
+    except PermissionError as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
+    except LookupError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise _value_error_to_http_exception(exc) from exc
+    except PyMongoError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
+
+
+@router.delete(
+    "/notifications/read",
+    tags=["Notifications"],
+)
+def clear_read_notifications(
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    notification_service: NotificationService = Depends(get_notification_service),
+) -> dict[str, int]:
+    """Delete the caller's own read notifications."""
+    try:
+        return {"deleted": notification_service.clear_read(current_user)}
+    except PyMongoError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
+
+
+@router.delete(
+    "/notifications/{notification_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    tags=["Notifications"],
+)
+def delete_notification(
+    notification_id: str,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    notification_service: NotificationService = Depends(get_notification_service),
+) -> None:
+    """Delete a notification if visible to the authenticated user."""
+    try:
+        notification_service.delete_notification(current_user, notification_id)
     except PermissionError as exc:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
     except LookupError as exc:

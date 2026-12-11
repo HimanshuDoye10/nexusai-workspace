@@ -38,7 +38,13 @@ def build_supervisor_agent(
             "refund escalations to FinanceAgent, and Sales churn/expansion alerts.\n"
             "- ExecutiveAdminAgent (CEO/CTO only): cross-company KPIs, onboarding approvals, "
             "announcements, and audit logs.\n"
-            "Answer general company questions yourself with search_company_knowledge. "
+            "Answer general company questions and questions about the signed-in user's personal or "
+            "private uploaded documents (such as date of birth, phone number, address, pet, "
+            "emergency contacts, or personal notes) yourself with search_company_knowledge. "
+            "If a personal question could match either uploaded private documents or structured HR "
+            "profile/leave records, call search_company_knowledge first before handing off; if a "
+            "specialist hands back because personal details are missing from structured DB records, "
+            "call search_company_knowledge directly instead of handing back again. "
             "If no specialist covers a module not built yet (such as CRM deals or standalone Legal/Sales "
             "workflows), say so plainly.\n\n"
             f"{SHARED_RULES}"
@@ -47,7 +53,10 @@ def build_supervisor_agent(
             make_kb_search_tool(
                 context,
                 tool_name="search_company_knowledge",
-                description="Search company documents the user is allowed to read.",
+                description=(
+                    "Search company documents and the signed-in user's private/personal "
+                    "uploaded documents."
+                ),
             ),
             *make_inbox_tools(context),
         ],

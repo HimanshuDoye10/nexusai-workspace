@@ -22,6 +22,7 @@ from app.services.auth_service import AuthService
 from app.services.llm_service import GeminiService
 from app.services.mongo_service import MongoDataService
 from app.services.notification_service import NotificationService
+from app.services.query_router import RoutePlan
 from app.services.task_service import TaskService
 from app.services.vector_store import QdrantVectorStoreService
 
@@ -120,12 +121,12 @@ def test_ingest_retrieve_notifications_and_tasks_error_and_happy_paths() -> None
             assert ing.json()["document_id"] == "doc_101"
 
             # Unconfigured Gemini key -> 503 on /retrieve
-            mock_vector.retrieve = AsyncMock(side_effect=ValueError("GOOGLE_API_KEY missing"))
+            mock_vector.search = AsyncMock(side_effect=ValueError("GOOGLE_API_KEY missing"))
             assert client.post("/retrieve", json={"query": "playbook"}).status_code == 503
 
             # Happy /retrieve
-            mock_vector.retrieve = AsyncMock(
-                return_value=[
+            mock_vector.search = AsyncMock(
+                return_value=([
                     NodeWithScore(
                         node=TextNode(
                             text="Enterprise sales playbook.",
@@ -133,12 +134,13 @@ def test_ingest_retrieve_notifications_and_tasks_error_and_happy_paths() -> None
                         ),
                         score=0.94,
                     )
-                ]
+                ], RoutePlan("hybrid", ["playbook"], "default"))
             )
             ret = client.post("/api/v1/retrieve", json={"query": "playbook", "top_k": 3})
             assert ret.status_code == 200
             assert len(ret.json()["results"]) == 1
-            assert mock_vector.retrieve.await_args.kwargs["filters"] is not None
+            assert ret.json()["plan"]["strategy"] == "hybrid"
+            assert mock_vector.search.await_args.kwargs["filters"] is not None
 
             # Notifications error mapping (403, 404, 503)
             mock_notif.mark_as_read.side_effect = PermissionError("Denied")
@@ -176,6 +178,8 @@ def test_live_e2e_day2_ingestion_retrieval_and_bus_apis() -> None:
         qdrant_collection_name=collection_name,
         jwt_secret_key="task2_6-e2e-secret-key-at-least-32-bytes",
     )
+    # Qdrant cleanup must target the collection the retrieval mode really uses.
+    collection_name = live_settings.active_qdrant_collection
     assert live_settings.is_gemini_configured is True
 
     app = create_app()

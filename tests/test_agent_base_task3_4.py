@@ -74,7 +74,7 @@ def test_kb_search_applies_rbac_and_department_scope_in_real_qdrant(
     finally:
         cleanup = QdrantVectorStoreService(settings, None)
         cleanup_client, _ = cleanup._get_clients()
-        cleanup_client.delete_collection(settings.qdrant_collection_name)
+        cleanup_client.delete_collection(settings.active_qdrant_collection)
         asyncio.run(cleanup.aclose())
 
 
