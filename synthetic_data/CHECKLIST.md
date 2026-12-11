@@ -3,7 +3,6 @@
 > **Rule — Do Not Regenerate Completed Items:**  
 > Before generating any synthetic file, check this checklist. **Skip every item marked `[x]`** (already generated under `l:\RAG\synthetic_data\`) and only generate items marked `[ ]`. Mark `[x]` immediately once a file is created.
 
-**Master Plan:** [SYNTHETIC_DATA_PLAN.md](file:///l:/RAG/SYNTHETIC_DATA_PLAN.md)  
 **Storage Root:** `l:\RAG\synthetic_data\`
 
 ---
